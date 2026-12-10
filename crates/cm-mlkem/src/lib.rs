@@ -1,0 +1,64 @@
+//! ML-KEM (FIPS 203) post-quantum key encapsulation, with no dependencies.
+//!
+//! Pick a parameter set: [`ml_kem_512`], [`ml_kem_768`] (recommended) or
+//! [`ml_kem_1024`]. Supply a [`CryptoRng`] backed by a secure random generator.
+//! This example runs both sides of the exchange locally.
+//!
+//! ```
+//! use cm_mlkem::{CryptoRng, Error, ml_kem_768};
+//!
+//! fn example_exchange(rng: &mut impl CryptoRng) -> Result<(), Error> {
+//!     // Receiver: make a key pair
+//!     let (encapsulation_key, decapsulation_key) = ml_kem_768::generate(rng)?;
+//!
+//!     // Sender: make a shared secret and a ciphertext to send
+//!     let (ciphertext, sender_secret) = encapsulation_key.encapsulate(rng)?;
+//!
+//!     // Receiver: derive the shared secret from the ciphertext
+//!     let receiver_secret = decapsulation_key.decapsulate(&ciphertext);
+//!     assert_eq!(sender_secret, receiver_secret);
+//!     Ok(())
+//! }
+//! ```
+//!
+//! # Memory
+//!
+//! Decapsulation keys and shared secrets are zeroed when dropped, and each
+//! operation that handles secrets zeroes the stack it ran in before returning,
+//! and also if a panic (from your [`CryptoRng`], say) unwinds through it. This
+//! is best effort. It relies on the compiler placing the zeroing over the
+//! operation's stack frames, which Rust does not guarantee; it was checked on
+//! arm64 and x86-64 with rustc 1.98. It does not clear CPU registers, or copies
+//! of a value you move, such as the key pair `generate` returns, in your own
+//! stack frames, so move secrets as little as possible (a `Box` keeps one in
+//! place).
+//!
+//! The zeroing covers a fixed 48 KiB of stack (80 KiB in a debug build), so
+//! those operations need that much on top of your own frames. On arm64 with
+//! rustc 1.98, key generation, encapsulation and decapsulation on a new thread
+//! needed a 64 KiB stack in a release build and 96 KiB in a debug build.
+
+#![no_std]
+
+mod common; // public types: Error, CryptoRng, RngError, SharedSecret
+mod kem; // the ML-KEM algorithms
+mod math; // polynomial math
+mod secret; // constant-time helpers and wiping
+mod sha3; // SHA-3 and SHAKE hashes
+
+pub mod ml_kem_1024;
+pub mod ml_kem_512;
+pub mod ml_kem_768;
+
+pub use common::error::Error;
+pub use common::rng::{CryptoRng, RngError};
+pub use common::shared_secret::SharedSecret;
+
+// Tests can use std
+#[cfg(test)]
+extern crate std;
+
+// Unit tests for the private parts live in tests/unit/, outside src/
+#[cfg(test)]
+#[path = "../tests/unit/mod.rs"]
+mod tests;

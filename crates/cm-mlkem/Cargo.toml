@@ -1,0 +1,14 @@
+[package]
+name = "cm-mlkem"
+version = "0.1.0"
+description = "ML-KEM (FIPS 203) key encapsulation with no dependencies"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+keywords = ["ml-kem", "kem", "post-quantum", "fips-203", "no-std"]
+categories = ["cryptography", "no-std"]
+
+# No [dependencies], by design: SHA-3, the NTT and all of ML-KEM live in src/.
+
+[lints]
+workspace = true
