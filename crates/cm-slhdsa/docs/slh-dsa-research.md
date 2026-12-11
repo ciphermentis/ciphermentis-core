@@ -2,7 +2,7 @@
 
 **Stateless Hash-Based Digital Signature Algorithm**
 
-CipherMentis Core · `cm-slhdsa` · 10 December 2026
+CipherMentis Core · `cm-slhdsa` · 11 December 2026
 
 ## What SLH-DSA is
 
@@ -28,7 +28,9 @@ The signer draws three fresh `n`-byte values from an approved random-bit generat
 
 ### 2. Signature generation (`Sign`)
 
-The signer computes the randomizer `R = PRF_msg(SK.prf, opt_rand, M′)`. Hedged signing uses fresh `n`-byte randomness for `opt_rand`, while deterministic signing uses `PK.seed`. It hashes `R`, the public seed, the public root, and `M′` to derive a FORS digest and the tree and leaf indices. FORS signs the digest. A hypertree signature authenticates the FORS public key via successive XMSS layers. Each layer uses a Winternitz one-time signature (WOTS+) and a Merkle authentication path. The final signature encodes `R ‖ SIG_FORS ‖ SIG_HT`. [FIPS 205, §§7–9 and Algorithm 22](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.205.pdf#page=36)
+The signer computes the randomizer `R = PRF_msg(SK.prf, opt_rand, M′)`. Hedged signing uses fresh `n`-byte randomness for `opt_rand`, while deterministic signing uses `PK.seed`. FIPS 205 recommends using each key pair for only one signing variant. [FIPS 205, §§9.1–9.2](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.205.pdf#page=44)
+
+The signer hashes `R`, the public seed, the public root, and `M′` to derive a FORS digest and the tree and leaf indices. FORS signs the digest. A hypertree signature authenticates the FORS public key via successive XMSS layers. Each layer uses a Winternitz one-time signature (WOTS+) and a Merkle authentication path. The final signature encodes `R ‖ SIG_FORS ‖ SIG_HT`. [FIPS 205, §§7–9 and Algorithm 22](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.205.pdf#page=36)
 
 ### 3. Signature verification (`Verify`)
 
@@ -49,12 +51,12 @@ Accept when candidate top root equals PK.root
 
 ### Sign and verify a firmware manifest
 
-The publisher signs a manifest that binds the firmware image to its version and digest. The verifier checks the exact manifest bytes and context with the trusted public key, validates the image digest, and applies its version policy before installation. [FIPS 205, §§10.2–10.3](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.205.pdf#page=47) · [NIST SP 800-193](https://csrc.nist.gov/pubs/sp/800/193/final)
+The publisher signs a manifest that binds the firmware image to its version and digest. The verifier checks the exact manifest bytes and context with the trusted public key, validates the image digest, and applies its version policy before installation. [FIPS 205, Algorithms 21, 22, and 24](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.205.pdf#page=47) · [NIST SP 800-193](https://csrc.nist.gov/pubs/sp/800/193/final)
 
 ```text
-Publisher                              Verifier
-KeyGen() → (PK, SK)                    Obtain trusted PK
-Sign(SK, manifest, ctx) → signature    Verify(PK, manifest, signature, ctx)
+Publisher                            Verifier
+slh_keygen() → (SK, PK)              Obtain trusted PK
+slh_sign(manifest, ctx, SK) → SIG    slh_verify(manifest, SIG, ctx, PK)
 ```
 
 ### Published known-answer tests
@@ -115,7 +117,13 @@ The category claims assume at most `2⁶⁴` signatures under one key pair. FORS
 
 NIST’s FIPS 205 publication page lists the August 2024 final standard. FIPS 205 references SP 800-230 as forthcoming. NIST lists SP 800-230 as an initial public draft proposing six additional parameter sets for limited-use signing with a `2²⁴` signature budget per key. The table above describes the general-purpose parameter sets approved in FIPS 205. [FIPS 205, reference 24](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.205.pdf#page=59) · [FIPS 205 publication status](https://csrc.nist.gov/pubs/fips/205/final) · [SP 800-230 initial public draft](https://csrc.nist.gov/pubs/sp/800/230/ipd)
 
-`cm-slhdsa` is a placeholder with an empty manifest and source files. It sits outside the Cargo workspace. The algorithms, modes, and parameter sets above describe FIPS 205, and the example cross-checks used OpenSSL.
+`cm-slhdsa` is a dependency-free `no_std` Rust crate. The twelve modules from `slh_dsa_sha2_128s` to `slh_dsa_shake_256f` expose parameter-specific public-key, private-key, and signature types with one shared API. They share the SLH-DSA, SHA-2, and SHAKE code. The crate implements pure SLH-DSA with hedged and deterministic signing and contexts of up to 255 bytes. It does not implement HashSLH-DSA or the SP 800-230 parameter sets. The caller supplies the cryptographic random-bit generator.
+
+For the SHA2-128 sets, the crate checks that the full SHA-256 input is shorter than 2⁶¹ bytes. Signing counts the message and context plus 82 bytes for the HMAC inner pad, `opt_rand`, and the pure-mode prefix. Verification counts the message and context plus 50 bytes for `R`, `PK.seed`, `PK.root`, and the prefix. [FIPS 205, §11.2.1](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.205.pdf#page=55) · [FIPS 180-4, §1](https://csrc.nist.gov/pubs/fips/180-4/upd1/final)
+
+Private-key import checks the serialized length and recomputes `PK.root` from `SK.seed` and `PK.seed`, as FIPS 205 §3.1 describes for regeneration. `verifying_key()` returns the `PK.seed ‖ PK.root` held in the private key. Public keys and signatures need only the correct length. [FIPS 205, §3.1](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.205.pdf#page=19)
+
+The crate’s Rust tests cover 912 NIST ACVP cases across the twelve parameter sets. They cover key generation from both of NIST’s current test revisions, `FIPS205` and `FIPS205-tr1`, and signing and verification through both the public API and the internal interface, and skip the 456 HashSLH-DSA cases. The crate reproduces the three known-answer signatures above byte for byte and tests its SHA-2, HMAC, and SHAKE functions against NIST vectors. The examples above record an independent OpenSSL 3.5.9 cross-check.
 
 ## References
 

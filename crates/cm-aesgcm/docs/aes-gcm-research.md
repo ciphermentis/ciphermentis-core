@@ -2,7 +2,7 @@
 
 **Advanced Encryption Standard in Galois/Counter Mode**
 
-CipherMentis Core · `cm-aesgcm` · 10 December 2026
+CipherMentis Core · `cm-aesgcm` · 11 December 2026
 
 ## What AES-GCM is
 
@@ -20,7 +20,7 @@ AES-GCM protects a payload from disclosure and detects changes to the payload an
 
 ## Algorithm
 
-The steps below illustrate the 96-bit nonce and 128-bit tag used by the AES-GCM profiles in RFC 5116. Let `E_K(X)` be AES block encryption with key `K`, and `‖` concatenate bytes. [SP 800-38D, §§5.2 and 7](https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-38d.pdf) · [RFC 5116, §§5.1–5.2](https://www.rfc-editor.org/rfc/rfc5116.html#section-5.1)
+The steps below illustrate the 96-bit nonce and 128-bit tag used by the AES-GCM profiles in RFC 5116. Let `A` denote the associated data, `E_K(X)` AES block encryption with key `K`, and `‖` concatenation. [SP 800-38D, §§5.2 and 7](https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-38d.pdf) · [RFC 5116, §§5.1–5.2](https://www.rfc-editor.org/rfc/rfc5116.html#section-5.1)
 
 ### 1. Key and nonce setup
 
@@ -72,7 +72,7 @@ OpenSSL 3.5.9 reproduced all three ciphertexts and tags byte for byte, recovered
 
 **TLS 1.3.** The `TLS_AES_128_GCM_SHA256` and `TLS_AES_256_GCM_SHA384` suites use AES-GCM for record protection. TLS authenticates the ciphertext record header as associated data. It derives each record’s nonce from the per-direction write IV and record sequence number and specifies when traffic keys need to change. [RFC 9846, §§5.2–5.5 and Appendix B.4](https://www.rfc-editor.org/rfc/rfc9846.html#section-5.2)
 
-**Encrypted messages and files.** CMS authenticated-enveloped-data can use AES-GCM to encrypt and authenticate content. The CMS envelope carries the nonce and authentication tag alongside the encrypted content and recipient information. [RFC 5084, §§2–3](https://www.rfc-editor.org/rfc/rfc5084.html#section-2) · [RFC 9936, Appendix C](https://www.rfc-editor.org/rfc/rfc9936.html#appendix-C)
+**Encrypted messages and files.** CMS authenticated-enveloped-data can use AES-GCM to encrypt and authenticate content. The CMS envelope carries the nonce and authentication tag alongside the encrypted content and recipient information. RFC 5084 defaults to a 12-byte tag when its length is omitted. To use this crate’s 16-byte tag in CMS, encode the tag length explicitly and use a 12-byte nonce. [RFC 5084, §§2–3](https://www.rfc-editor.org/rfc/rfc5084.html#section-2) · [RFC 9936, Appendix C](https://www.rfc-editor.org/rfc/rfc9936.html#appendix-C)
 
 ## Security levels
 
@@ -88,7 +88,7 @@ The published GCM standard limits plaintext to `2³⁹ − 256` bits per invocat
 
 ## Threats and assumptions
 
-**Nonce reuse.** Reusing a nonce with the same key repeats the keystream. Different plaintexts can lose confidentiality, and changing either the plaintext or associated data can compromise authentication. Nonce allocation must account for concurrent senders, crashes, and restored state. SP 800-38D §8.3 caps encryption at `2³²` invocations per key across all devices and IV lengths when using the random-bit-generator-based IV construction or deterministic IVs of a length other than 96 bits. With exclusively deterministic 96-bit IVs, the invocation-field size and protocol limits govern key use. [SP 800-38D, §8 and Appendix A](https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-38d.pdf#page=26) · [RFC 5116, §5.1.1](https://www.rfc-editor.org/rfc/rfc5116.html#section-5.1.1)
+**Nonce reuse.** Encrypting twice with the same key and nonce repeats the keystream. A recipient may use the original nonce to decrypt the same record again. Different plaintexts can lose confidentiality, and changing either the plaintext or associated data can compromise authentication. Nonce allocation must account for concurrent senders, crashes, and restored state. SP 800-38D §8.3 caps encryption at `2³²` invocations per key across all devices and IV lengths when using the random-bit-generator-based IV construction or deterministic IVs of a length other than 96 bits. With exclusively deterministic 96-bit IVs, the invocation-field size and protocol limits govern key use. [SP 800-38D, §8 and Appendix A](https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-38d.pdf#page=26) · [RFC 5116, §5.1.1](https://www.rfc-editor.org/rfc/rfc5116.html#section-5.1.1)
 
 **Tag length and replay.** Shorter tags make forgery more likely, and SP 800-38D fixes the tag length for each key. An application can receive a replay with a valid tag. TLS derives nonces from implicit sequence numbers to protect ordered records within a connection. TLS 1.3 early data (0-RTT) has separate replay risks across connections. [SP 800-38D, §5.2.1.2 and Appendices B–D](https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-38d.pdf#page=17) · [RFC 9846, §5.3](https://www.rfc-editor.org/rfc/rfc9846.html#section-5.3) · [RFC 9846, §8](https://www.rfc-editor.org/rfc/rfc9846.html#section-8)
 
@@ -106,7 +106,11 @@ The 2023 update to FIPS 197 made editorial changes to the AES standard. The publ
 
 RFC 5116 §5.1 lists a plaintext maximum of `2³⁶ − 31` bytes for its AES-GCM profiles. SP 800-38D §5.2.1.1 gives `2³⁶ − 32` bytes, the limit used in this report. The NIST limit corresponds to the `2³² − 2` payload blocks available with the 96-bit nonce construction. [RFC 5116, §5.1](https://www.rfc-editor.org/rfc/rfc5116.html#section-5.1) · [SP 800-38D, §§5.2.1.1 and 7.1](https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-38d.pdf#page=16)
 
-`cm-aesgcm` is a placeholder with an empty manifest and source files. It sits outside the Cargo workspace. The operations and sample parameters above describe the standard and its published examples.
+`cm-aesgcm` is a dependency-free `no_std` Rust crate. The modules `aes_128_gcm`, `aes_192_gcm`, and `aes_256_gcm` expose key, nonce, and tag types with one shared API. They share the AES and GCM code. The crate uses the 96-bit IV length recommended by SP 800-38D and fixes the tag at 128 bits, the longest length the standard permits. Messages may be up to `2³⁶ − 32` bytes and associated data up to `2⁶¹ − 1` bytes. The caller supplies the cryptographic random-bit generator for random keys and nonces. [SP 800-38D, §5.2.1.1](https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-38d.pdf#page=16)
+
+The crate computes the AES S-box with a fixed circuit of logic gates and uses masks for GHASH multiplication. Its tag comparison processes all 16 bytes before deciding whether to decrypt. Decryption checks the tag first and preserves the input buffer on failure. The compiled code’s timing behavior has not been measured. The AES implementation is portable software and does not use hardware AES instructions.
+
+The crate’s Rust tests cover 2,250 NIST CAVP AES-GCM cases with 96-bit IVs and 128-bit tags across the three key sizes, including 577 changed inputs that decryption must reject. They also cover 2,138 NIST ACVP AES block-cipher cases and the FIPS 197 examples. The crate reproduces the three Example 4 tags above byte for byte. The crate’s changelog records a separate comparison with OpenSSL 4.0.3 in which all 900 random cases matched.
 
 ## References
 

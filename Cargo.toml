@@ -1,7 +1,14 @@
 [workspace]
 resolver = "3"
 # Add each crate here once its Cargo.toml has a [package] section.
-members = ["crates/cm-mldsa", "crates/cm-mlkem"]
+members = ["crates/cm-aesgcm", "crates/cm-mldsa", "crates/cm-mlkem", "crates/cm-slhdsa"]
+
+# SLH-DSA hashes millions of times per signature, so this workspace builds it
+# optimized even in debug builds, or its NIST tests would take hours. Debug
+# assertions and overflow checks stay on. (Crates that depend on cm-slhdsa
+# use their own profile settings, not these.)
+[profile.dev.package.cm-slhdsa]
+opt-level = 3
 
 [workspace.package]
 edition = "2024"

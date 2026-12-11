@@ -23,20 +23,21 @@
 //!
 //! # Memory
 //!
-//! Decapsulation keys and shared secrets are zeroed when dropped, and each
-//! operation that handles secrets zeroes the stack it ran in before returning,
-//! and also if a panic (from your [`CryptoRng`], say) unwinds through it. This
-//! is best effort. It relies on the compiler placing the zeroing over the
+//! Decapsulation keys and shared secrets are zeroed when dropped. Key generation,
+//! decapsulation-key import, encapsulation and decapsulation overwrite a fixed
+//! stack region on return or unwind. Clearing former work buffers this way is
+//! best effort. It relies on the compiler placing the zeroing over the
 //! operation's stack frames, which Rust does not guarantee; it was checked on
 //! arm64 and x86-64 with rustc 1.98. It does not clear CPU registers, or copies
 //! of a value you move, such as the key pair `generate` returns, in your own
 //! stack frames, so move secrets as little as possible (a `Box` keeps one in
 //! place).
 //!
-//! The zeroing covers a fixed 48 KiB of stack (80 KiB in a debug build), so
-//! those operations need that much on top of your own frames. On arm64 with
-//! rustc 1.98, key generation, encapsulation and decapsulation on a new thread
-//! needed a 64 KiB stack in a release build and 96 KiB in a debug build.
+//! The zeroing covers a fixed 80 KiB of stack in every build, so those
+//! operations need that much on top of your own frames. On arm64 with rustc
+//! 1.98, key generation, encapsulation and decapsulation on a new thread
+//! needed an 80 KiB stack in a release build and up to 96 KiB in a debug
+//! build.
 
 #![no_std]
 

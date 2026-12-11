@@ -1,0 +1,14 @@
+[package]
+name = "cm-aesgcm"
+version = "0.1.0"
+description = "AES-GCM (FIPS 197, NIST SP 800-38D) authenticated encryption with no dependencies"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+keywords = ["aes", "gcm", "aead", "encryption", "no-std"]
+categories = ["cryptography", "no-std"]
+
+# No [dependencies], by design: AES, GHASH and all of GCM live in src/.
+
+[lints]
+workspace = true

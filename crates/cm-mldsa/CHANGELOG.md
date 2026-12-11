@@ -42,24 +42,28 @@ is 0.x, a minor-version bump marks a breaking change.
 - Secrets are wiped from memory in two ways. Work buffers that hold secrets or
   values derived from them, including μ, the masks, the challenge and Keccak's
   working values, are wiped as soon as they are no longer needed (FIPS 204
-  §3.6.3), and signing keys when dropped. Then each public operation zeroes the
-  stack it ran in before returning, and also if a panic, such as one from the
-  caller's `CryptoRng`, unwinds through it. That also clears the copies the
-  compiler makes: temporaries, spilled registers and moved values. It is best
-  effort: it relies on the compiler placing the zeroing over the operation's
-  frames, which Rust does not guarantee, and it does not clear CPU registers.
+  §3.6.3), and signing keys when dropped. Key generation, signing-key import,
+  verifying-key derivation, signing and verification then overwrite a fixed
+  stack region on return or unwind. This can clear compiler-generated
+  temporaries and spilled values that occupied the same region. Coverage
+  depends on the compiled stack layout. The wipe does not clear CPU registers.
   Rust can still leave copies of a moved value in the caller's own stack
   frames, such as the key pair `generate` returns.
 - All work buffers live on the stack. The stack zeroing covers a fixed amount,
   so each operation needs at least that much stack on top of its caller's
-  frames: signing 256 KiB; key generation, signing-key import and
-  `verifying_key` 208 KiB; verification 160 KiB (336, 288 and 240 KiB in a
-  debug build). On arm64, signing on a new thread needed a 272 KiB stack in a
-  release build and 384 KiB in a debug build. Checked on arm64 and x86-64 with
-  rustc 1.98, by filling the stack with a marker byte, running each operation
-  and reading the stack back: everything the operation had used was zero,
-  apart from the zeroing call's own frames (its saved registers and, in a
-  debug build, its loop's calls: under 256 bytes in all). The same check, with
+  frames: signing 336 KiB; key generation, signing-key import and
+  `verifying_key` 288 KiB; verification 240 KiB. The amounts are the same in
+  every build: unoptimized builds use the most stack (up to 283 KiB, for
+  signing), and Cargo lets a build turn optimization and debug assertions on
+  and off separately, so neither tells how much stack a build uses. On arm64,
+  signing on a new thread needed a 336 KiB stack in a release build and
+  352 KiB in a debug build. Checked on arm64 and x86-64 with rustc 1.98, in
+  release, debug and unoptimized builds without debug assertions (and on
+  arm64 at `opt-level = 1`), by filling the stack with a marker byte, running
+  each operation and reading the stack back: everything the operation had
+  used was zero, apart from the zeroing call's own frames (its saved
+  registers and, in an unoptimized build, its loop's calls: under 256 bytes
+  in all). The same check, with
   a generator that panics during signing, found the stack zeroed on that path
   too.
 - Tested against NIST's own test files, read directly by the Rust tests: the

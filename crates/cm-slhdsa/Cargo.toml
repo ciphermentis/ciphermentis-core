@@ -1,0 +1,14 @@
+[package]
+name = "cm-slhdsa"
+version = "0.1.0"
+description = "SLH-DSA (FIPS 205) stateless hash-based digital signatures with no dependencies"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+keywords = ["slh-dsa", "signature", "post-quantum", "fips-205", "no-std"]
+categories = ["cryptography", "no-std"]
+
+# No [dependencies], by design: SHA-2, SHAKE and all of SLH-DSA live in src/.
+
+[lints]
+workspace = true

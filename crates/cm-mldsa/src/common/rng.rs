@@ -4,9 +4,12 @@ use core::fmt;
 
 /// A secure random generator. Implement it for your platform's generator.
 ///
-/// FIPS 204 requires an approved random-bit generator with at least 192 bits
-/// of security strength for ML-DSA-65 and 256 bits for ML-DSA-87. ML-DSA-44
-/// needs at least 128 bits, and 192 bits to keep its claimed category 2.
+/// FIPS 204 requires key generation to use an approved random-bit generator
+/// with at least 192 bits of security strength for ML-DSA-65 and 256 bits for
+/// ML-DSA-87. For ML-DSA-44 it requires at least 128 bits and recommends 192:
+/// with less than 192, ML-DSA-44 counts as category 1 instead of 2. Hedged
+/// signing should also use an approved generator, though FIPS 204 allows
+/// other sources of fresh random bytes there (§3.6.1).
 pub trait CryptoRng {
     /// Returns success only after filling all of `dest` with fresh random bytes.
     ///

@@ -25,20 +25,20 @@
 //!
 //! # Memory
 //!
-//! Signing keys are zeroed when dropped, and each operation zeroes the stack it
-//! ran in before returning, and also if a panic (from your [`CryptoRng`], say)
-//! unwinds through it. This is best effort. It relies on the compiler placing
-//! the zeroing over the operation's stack frames, which Rust does not
-//! guarantee; it was checked on arm64 and x86-64 with rustc 1.98. It does not
+//! Signing keys are zeroed when dropped. Key generation, signing-key import,
+//! public-key derivation, signing and verification overwrite a fixed stack
+//! region on return or unwind. Clearing former work buffers this way is best
+//! effort and depends on the compiler's stack layout. The layout was checked
+//! on arm64 and x86-64 with rustc 1.98. The wipe does not
 //! clear CPU registers, or copies of a value you move, such as the key pair
 //! `generate` returns, in your own stack frames, so move signing keys as little
 //! as possible (a `Box` keeps one in place).
 //!
-//! The zeroing covers a fixed amount of stack, so each operation needs that
-//! much on top of your own frames: signing 256 KiB; key generation, key import
-//! and `verifying_key` 208 KiB; verification 160 KiB (336, 288 and 240 KiB in a
-//! debug build). On arm64 with rustc 1.98, signing on a new thread needed a
-//! 272 KiB stack in a release build and 384 KiB in a debug build.
+//! The zeroing covers a fixed amount of stack, the same in every build, so
+//! each operation needs that much on top of your own frames: signing 336 KiB;
+//! key generation, key import and `verifying_key` 288 KiB; verification
+//! 240 KiB. On arm64 with rustc 1.98, signing on a new thread needed a 336 KiB
+//! stack in a release build and 352 KiB in a debug build.
 
 #![no_std]
 

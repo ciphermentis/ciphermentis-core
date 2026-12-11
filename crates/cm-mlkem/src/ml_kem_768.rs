@@ -21,10 +21,6 @@ pub const DECAPSULATION_KEY_LEN: usize = 2400;
 /// Ciphertext length in bytes.
 pub const CIPHERTEXT_LEN: usize = 1088;
 
-// Each operation below that handles secrets runs inside `with_stack_wiped`,
-// which zeroes the stack the operation used when it returns or panics (best
-// effort: see "Memory" in the crate documentation).
-
 /// Makes a new key pair from two 32-byte seeds drawn from `rng`.
 ///
 /// # Errors

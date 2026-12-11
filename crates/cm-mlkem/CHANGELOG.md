@@ -27,15 +27,19 @@ is 0.x, a minor-version bump marks a breaking change.
   frames, which Rust does not guarantee, and it does not clear CPU registers.
   Rust can still leave copies of a moved value in the caller's own stack
   frames, such as the key pair `generate` returns.
-- The stack zeroing covers a fixed 48 KiB (80 KiB in a debug build), so those
-  operations need at least that much stack on top of their caller's frames.
-  On arm64, key generation, encapsulation and decapsulation on a new thread
-  needed a 64 KiB stack in a release build and 96 KiB in a debug build.
-  Checked on arm64 and x86-64 with rustc 1.98, by filling the stack with a
-  marker byte, running each operation and reading the stack back: everything
-  the operation had used was zero, apart from the zeroing call's own frames
-  (its saved registers and, in a debug build, its loop's calls: under 256
-  bytes in all). The same check, with a generator that panics during key
+- The stack zeroing covers a fixed 80 KiB, so those operations need at least
+  that much stack on top of their caller's frames. The amount is the same in
+  every build: unoptimized builds use the most stack (up to 63 KiB, for
+  ML-KEM-1024 key generation), and Cargo lets a build turn optimization and
+  debug assertions on and off separately, so neither tells how much stack a
+  build uses. On arm64, key generation, encapsulation and decapsulation on a
+  new thread needed an 80 KiB stack in a release build and up to 96 KiB in a
+  debug build. Checked on arm64 and x86-64 with rustc 1.98, in release, debug
+  and unoptimized builds without debug assertions (and on arm64 at
+  `opt-level = 1`), by filling the stack with a marker byte, running each
+  operation and reading the stack back: everything the operation had used
+  was zero, apart from the zeroing call's own frames (its saved registers
+  and, in an unoptimized build, its loop's calls: under 256 bytes in all). The same check, with a generator that panics during key
   generation, found the stack zeroed on that path too.
 - Tested against NIST's own test files, read directly by the Rust tests: the
   ACVP known-answer vectors for ML-KEM (both encapsulation-decapsulation test

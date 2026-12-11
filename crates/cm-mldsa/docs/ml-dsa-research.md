@@ -75,7 +75,7 @@ OpenSSL 3.5.9 reproduced all three signatures byte-for-byte and rejected their o
 
 **X.509 certificates.** RFC 9881 specifies algorithm identifiers and key encodings for ML-DSA in X.509, including signatures on certificates and certificate revocation lists. The verifier still applies its certificate path validation and trust policy. [RFC 9881](https://www.rfc-editor.org/rfc/rfc9881.html)
 
-**Signed messages.** RFC 9882 specifies pure ML-DSA for Cryptographic Message Syntax (CMS), with an empty ML-DSA context. CMS can digest content and sign a set of attributes that includes that digest. This is the CMS content-binding step within its pure ML-DSA profile. [RFC 9882, §2](https://www.rfc-editor.org/rfc/rfc9882.html#section-2)
+**Signed messages.** RFC 9882 specifies pure ML-DSA for Cryptographic Message Syntax (CMS), with an empty ML-DSA context. CMS can digest content and sign a set of attributes that includes that digest. This is the CMS content-binding step within its pure ML-DSA profile. [RFC 9882, §§3.1–3.2](https://www.rfc-editor.org/rfc/rfc9882.html#section-3.1)
 
 **Software and firmware.** Update systems can use signatures to authenticate releases before installation. The signed bytes must cover the content or a manifest that binds the content. Verification uses a trusted publisher key and the update system’s authorization and version policy. ML-DSA is an option for deployments whose signers and verifiers support it. [FIPS 204, §1](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.204.pdf#page=11) · [NIST SP 800-193](https://csrc.nist.gov/pubs/sp/800/193/final)
 
@@ -85,9 +85,11 @@ The suffix of each parameter-set name gives the dimensions `k × ℓ` of `A`. NI
 
 | Set | Category | `k × ℓ` | Public key | Private key | Signature | Benchmark |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| ML-DSA-44 | 2 | 4 × 4 | 1,312 | 2,560 | 2,420 | SHA-256 |
+| ML-DSA-44 | 2 (target) | 4 × 4 | 1,312 | 2,560 | 2,420 | SHA-256 |
 | ML-DSA-65 | 3 | 6 × 5 | 1,952 | 4,032 | 3,309 | AES-192 |
 | ML-DSA-87 | 5 | 8 × 7 | 2,592 | 4,896 | 4,627 | AES-256 |
+
+For ML-DSA-44, FIPS 204 claims category 2 when the approved random-bit generator used for key generation has at least 192 bits of security strength. With at least 128 but fewer than 192 bits, the claim is category 1. [FIPS 204, §3.6.1](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.204.pdf#page=22)
 
 FIPS 204 permits retaining the 32-byte seed `ξ` to regenerate the key pair. The seed is private key material and requires the same protection as `sk`. [FIPS 204, §§3.6 and 4](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.204.pdf#page=26) · [RFC 9881, §6](https://www.rfc-editor.org/rfc/rfc9881.html#section-6)
 

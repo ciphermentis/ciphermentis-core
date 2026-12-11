@@ -46,14 +46,9 @@ pub fn wipe_words(words: &mut [u64]) {
     compiler_fence(Ordering::SeqCst);
 }
 
-/// Runs `operation`, then zeroes the `KIB` KiB of stack it ran in, also when
-/// `operation` panics.
-///
-/// `operation` runs in frames of its own, so everything it leaves on the
-/// stack lies in that memory: the named buffers, and also the copies the
-/// compiler makes (temporaries, spilled registers, moved values). Only the
-/// result, kept in the caller's frame, survives. `KIB` must be at least the
-/// stack `operation` uses.
+/// Runs `operation` in a separate call, then overwrites a `KIB`-KiB stack
+/// region on return or unwind. How much former workspace this clears depends
+/// on the stack usage and frame layout of the compiled functions.
 #[inline(always)]
 pub fn with_stack_wiped<const KIB: usize, T>(operation: impl FnOnce() -> T) -> T {
     // Dropped, and so zeroing the stack, only if `operation` panics
@@ -81,9 +76,8 @@ impl<const KIB: usize> Drop for WipeOnUnwind<KIB> {
     }
 }
 
-/// Zeroes `KIB` KiB of stack: called from the same frame as [`run_apart`],
-/// its frame lands on the memory that call used. Rust does not promise this
-/// layout; CHANGELOG.md says how it was checked.
+/// Writes zeros to a new stack frame. The intent is to overlap the former
+/// frames of [`run_apart`] and its callees. CHANGELOG.md records the tested builds.
 #[inline(never)]
 #[allow(unsafe_code)]
 fn wipe_stack<const KIB: usize>() {

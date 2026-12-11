@@ -5,13 +5,17 @@ This repository includes test data published by the National Institute of
 Standards and Technology (NIST). The files are unmodified; the tests read them
 to check the implementations against NIST's expected results.
 
-- ML-KEM and ML-DSA test vectors from NIST's ACVP server repository,
-  https://github.com/usnistgov/ACVP-Server, commit c719d09 (release
-  v1.1.0.44): the ML-KEM-*.json files in crates/cm-mlkem/tests/data, and the
-  ML-DSA-*-FIPS204*.json files in crates/cm-mldsa/tests/data.
-- SHA-3 and SHAKE test vectors from NIST's Cryptographic Algorithm Validation
-  Program (CAVP), https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program:
-  the *.rsp files in crates/cm-mlkem/tests/data and crates/cm-mldsa/tests/data.
+- ML-KEM, ML-DSA, SLH-DSA and AES test vectors from NIST's ACVP server
+  repository, https://github.com/usnistgov/ACVP-Server, commit c719d09
+  (release v1.1.0.44): the ML-KEM-*.json files in crates/cm-mlkem/tests/data,
+  the ML-DSA-*-FIPS204*.json files in crates/cm-mldsa/tests/data, the
+  SLH-DSA-*.json files in crates/cm-slhdsa/tests/data, and
+  ACVP-AES-ECB-1.0.json in crates/cm-aesgcm/tests/data.
+- SHA-2, HMAC, SHA-3, SHAKE and AES-GCM test vectors from NIST's
+  Cryptographic Algorithm Validation Program (CAVP),
+  https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program:
+  the *.rsp files in crates/cm-mlkem/tests/data, crates/cm-mldsa/tests/data,
+  crates/cm-slhdsa/tests/data and crates/cm-aesgcm/tests/data.
 
 These files are NIST's work and are not licensed under this repository's
 license. The ACVP server repository gives the following notice:

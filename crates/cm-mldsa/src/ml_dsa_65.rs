@@ -20,10 +20,6 @@ pub const SIGNING_KEY_LEN: usize = 4032;
 /// Signature length in bytes.
 pub const SIGNATURE_LEN: usize = 3309;
 
-// Each operation below runs inside `with_stack_wiped`, which zeroes the stack
-// the operation used when it returns or panics (best effort: see "Memory" in
-// the crate documentation).
-
 /// Makes a new key pair from a 32-byte seed drawn from `rng`.
 ///
 /// # Errors

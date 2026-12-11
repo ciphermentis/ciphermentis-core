@@ -9,11 +9,13 @@ use crate::math::encode::is_reduced_12;
 use crate::secret::constant_time;
 use crate::secret::wipe::wipe_bytes;
 
-/// Stack wiped after each public operation, in KiB: the most any of them was
-/// measured to use (rustc 1.98, arm64 and x86-64), plus room for one more copy
-/// of the 8 KiB matrix A. Unoptimized builds, told apart by their debug
-/// assertions, use more.
-pub const STACK_KIB: usize = if cfg!(debug_assertions) { 80 } else { 48 };
+/// Stack wiped after each public operation, in KiB. Unoptimized builds use the
+/// most: with rustc 1.98 on arm64 and x86-64, up to 63 KiB, for ML-KEM-1024
+/// key generation. The size leaves room for one more copy of the 8 KiB matrix
+/// A. It is the same in every build, because Cargo lets a build turn
+/// optimization and debug assertions on and off separately, so neither tells
+/// how much stack the build uses.
+pub const STACK_KIB: usize = 80;
 
 /// The encapsulation key stored inside `dk`.
 pub fn embedded_encapsulation_key(p: Params, dk: &[u8]) -> &[u8] {

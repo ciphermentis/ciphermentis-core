@@ -15,17 +15,19 @@ use crate::secret::constant_time;
 use crate::secret::wipe::{wipe_bytes, wipe_poly, wipe_polys};
 use crate::sha3::sponge::Sponge;
 
-// Stack wiped after each public operation, in KiB: the most the operation was
-// measured to use (rustc 1.98, arm64 and x86-64), plus room for one more copy
-// of the 56 KiB matrix Â. Unoptimized builds, told apart by their debug
-// assertions, use more.
+// Stack wiped after each public operation, in KiB. Unoptimized builds use the
+// most: with rustc 1.98 on arm64 and x86-64, up to 283 KiB for signing,
+// 231 KiB for key generation and 171 KiB for verification. The sizes leave
+// over 50 KiB to spare. They are the same in every build, because Cargo
+// lets a build turn optimization and debug assertions on and off separately,
+// so neither tells how much stack the build uses.
 
 /// Key generation, signing-key import and finding the verifying key.
-pub const KEY_STACK_KIB: usize = if cfg!(debug_assertions) { 288 } else { 208 };
+pub const KEY_STACK_KIB: usize = 288;
 /// Signing.
-pub const SIGN_STACK_KIB: usize = if cfg!(debug_assertions) { 336 } else { 256 };
+pub const SIGN_STACK_KIB: usize = 336;
 /// Verification.
-pub const VERIFY_STACK_KIB: usize = if cfg!(debug_assertions) { 240 } else { 160 };
+pub const VERIFY_STACK_KIB: usize = 240;
 
 /// Most masks signing tries before giving up (FIPS 204 §6.2, footnote 10, and
 /// Appendix C).
@@ -34,8 +36,9 @@ pub const VERIFY_STACK_KIB: usize = if cfg!(debug_assertions) { 240 } else { 160
 /// least 814 attempts (Appendix C, Table 3). With the repetition rates revised
 /// in NIST's errata workbook (Table 1 left out the line-28 checks), the same
 /// calculation gives 821. A correct run needs 1,000 attempts with probability
-/// below 2⁻³⁰⁰, so only a fault, such as a signing key corrupted in memory,
-/// gets there. Do not lower it: a limit reached in practice would make
+/// below 2⁻³⁰⁰, so reaching the limit suggests something went wrong, such as
+/// a fault, but the error only says that every attempt was rejected: it
+/// cannot tell why. Do not lower it: a limit reached in practice would make
 /// failures observable, and which inputs fail depends on the key. The limit
 /// also keeps ExpandMask's 16-bit counter from wrapping.
 pub const MAX_SIGNING_ATTEMPTS: u32 = 1000;

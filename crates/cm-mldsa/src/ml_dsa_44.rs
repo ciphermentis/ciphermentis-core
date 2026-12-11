@@ -1,4 +1,6 @@
-//! ML-DSA-44 (security category 2).
+//! ML-DSA-44 targets security category 2 with an approved key-generation RBG
+//! of at least 192-bit strength. At 128 to less than 192 bits, FIPS 204
+//! §3.6.1 assigns category 1. See [`CryptoRng`].
 
 use core::fmt;
 
@@ -19,10 +21,6 @@ pub const SIGNING_KEY_LEN: usize = 2560;
 
 /// Signature length in bytes.
 pub const SIGNATURE_LEN: usize = 2420;
-
-// Each operation below runs inside `with_stack_wiped`, which zeroes the stack
-// the operation used when it returns or panics (best effort: see "Memory" in
-// the crate documentation).
 
 /// Makes a new key pair from a 32-byte seed drawn from `rng`.
 ///

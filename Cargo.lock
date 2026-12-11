@@ -3,9 +3,17 @@
 version = 4
 
 [[package]]
+name = "cm-aesgcm"
+version = "0.1.0"
+
+[[package]]
 name = "cm-mldsa"
 version = "0.1.0"
 
 [[package]]
 name = "cm-mlkem"
+version = "0.1.0"
+
+[[package]]
+name = "cm-slhdsa"
 version = "0.1.0"
