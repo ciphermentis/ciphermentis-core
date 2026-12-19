@@ -1,12 +1,35 @@
 //! NIST's internal-interface vectors (M′ given directly), which the public API
 //! does not reach.
 
+// Compile the private algorithms here so the repository can exercise
+// internal ACVP entry points without exporting them from the library.
+#[allow(dead_code)]
+#[path = "../src/common/mod.rs"]
+mod common;
+#[path = "common/data.rs"]
+mod data;
+#[allow(dead_code)]
+#[path = "../src/dsa/mod.rs"]
+mod dsa;
+#[allow(dead_code)]
+#[path = "common/json.rs"]
+mod json;
+#[allow(dead_code)]
+#[path = "../src/secret/mod.rs"]
+mod secret;
+#[allow(dead_code)]
+#[path = "../src/sha2/mod.rs"]
+mod sha2;
+#[allow(dead_code)]
+#[path = "../src/sha3/mod.rs"]
+mod sha3;
+
 use std::sync::OnceLock;
 
 use crate::dsa::params::*;
 use crate::dsa::slh_dsa::{sign_internal, verify_internal};
-use crate::tests::json::Json;
-use crate::tests::{hex, read_test_file};
+use data::{hex, read_test_file};
+use json::Json;
 
 /// NIST's signing file, parsed once for all the tests.
 fn signature_generation_file() -> &'static Json {

@@ -1,5 +1,9 @@
 //! ML-DSA (FIPS 204) post-quantum digital signatures, with no dependencies.
 //!
+//! **Experimental.** This implementation has not undergone independent
+//! cryptographic review or target-specific timing validation. Do not use it
+//! to protect production data.
+//!
 //! Pick a parameter set: [`ml_dsa_44`], [`ml_dsa_65`] or [`ml_dsa_87`]. Supply a
 //! [`CryptoRng`] backed by a secure random generator. This example runs both
 //! the signer and the verifier locally.
@@ -54,6 +58,13 @@ pub mod ml_dsa_87;
 
 pub use common::error::Error;
 pub use common::rng::{CryptoRng, RngError};
+
+/// Stack region wiped in KiB during key and seed operations, excluding caller frames.
+pub const KEY_STACK_WIPE_KIB: usize = dsa::ml_dsa::KEY_STACK_KIB;
+/// Stack region wiped in KiB during signing. Allow additional space for live frames.
+pub const SIGN_STACK_WIPE_KIB: usize = dsa::ml_dsa::SIGN_STACK_KIB;
+/// Stack region wiped in KiB during verification, excluding caller frames.
+pub const VERIFY_STACK_WIPE_KIB: usize = dsa::ml_dsa::VERIFY_STACK_KIB;
 
 // Tests can use std
 #[cfg(test)]

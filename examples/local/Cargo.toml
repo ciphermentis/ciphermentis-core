@@ -1,0 +1,18 @@
+[package]
+name = "cm-local-example"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+
+# This application consumes the libraries without adding any dependency to them.
+[workspace]
+
+[dependencies]
+cm-aesgcm = { path = "../../crates/cm-aesgcm" }
+cm-mlkem = { path = "../../crates/cm-mlkem" }
+cm-mldsa = { path = "../../crates/cm-mldsa" }
+cm-slhdsa = { path = "../../crates/cm-slhdsa" }
+
+[profile.dev.package.cm-slhdsa]
+opt-level = 3

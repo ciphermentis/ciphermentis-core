@@ -12,7 +12,7 @@ use crate::math::poly::{self, Poly, ZERO};
 use crate::math::rounding::{self, D};
 use crate::math::sample;
 use crate::secret::constant_time;
-use crate::secret::wipe::{wipe_bytes, wipe_poly, wipe_polys};
+use crate::secret::wipe::{WipeOnDrop, wipe_bytes, wipe_poly, wipe_polys};
 use crate::sha3::sponge::Sponge;
 
 // Stack wiped after each public operation, in KiB. Unoptimized builds use the
@@ -33,14 +33,10 @@ pub const VERIFY_STACK_KIB: usize = 240;
 /// Appendix C).
 ///
 /// FIPS 204 recommends leaving this loop unbounded, but allows a limit of at
-/// least 814 attempts (Appendix C, Table 3). With the repetition rates revised
-/// in NIST's errata workbook (Table 1 left out the line-28 checks), the same
-/// calculation gives 821. A correct run needs 1,000 attempts with probability
-/// below 2⁻³⁰⁰, so reaching the limit suggests something went wrong, such as
-/// a fault, but the error only says that every attempt was rejected: it
-/// cannot tell why. Do not lower it: a limit reached in practice would make
-/// failures observable, and which inputs fail depends on the key. The limit
-/// also keeps ExpandMask's 16-bit counter from wrapping.
+/// least 814 attempts (Appendix C, Table 3).
+/// Exhaustion reports rejection of every attempt, without diagnosing why.
+/// A lower cap could make key-dependent failures observable in practice.
+/// The limit also keeps ExpandMask's 16-bit counter from wrapping.
 pub const MAX_SIGNING_ATTEMPTS: u32 = 1000;
 
 /// H: SHAKE256 of the joined `inputs`, filling `out`.
@@ -119,16 +115,11 @@ pub fn generate(
 ) -> Result<(), Error> {
     // Random seed ξ
     let mut seed = [0u8; 32];
-    let have_randomness = rng.try_fill_bytes(&mut seed).is_ok();
-    if have_randomness {
-        generate_from_seed(p, &seed, pk, sk);
-    }
-    wipe_bytes(&mut seed);
-    if have_randomness {
-        Ok(())
-    } else {
-        Err(Error::RandomGeneration)
-    }
+    let seed = WipeOnDrop(&mut seed);
+    rng.try_fill_bytes(seed.0)
+        .map_err(|_| Error::RandomGeneration)?;
+    generate_from_seed(p, seed.0, pk, sk);
+    Ok(())
 }
 
 /// Rebuilds both keys from the ρ, K, s1 and s2 inside `sk`.
@@ -201,13 +192,10 @@ pub fn sign(
     }
     // Random rnd
     let mut rnd = [0u8; 32];
-    let result = if rng.try_fill_bytes(&mut rnd).is_ok() {
-        sign_with_rnd(p, sk, message, context, &rnd, sig)
-    } else {
-        Err(Error::RandomGeneration)
-    };
-    wipe_bytes(&mut rnd);
-    result
+    let rnd = WipeOnDrop(&mut rnd);
+    rng.try_fill_bytes(rnd.0)
+        .map_err(|_| Error::RandomGeneration)?;
+    sign_with_rnd(p, sk, message, context, rnd.0, sig)
 }
 
 /// Algorithm 2 with rnd = 32 zero bytes (deterministic signing).
@@ -263,29 +251,32 @@ pub fn sign_with_mu(
     let c_tilde_len = p.c_tilde_len();
     let w1_len = k * p.w1_poly_len();
 
-    // Unpack the key (checked when it was imported)
-    let mut parts = SigningKeyParts::empty();
-    encode::sk_decode(p, sk, &mut parts);
-    let a_hat = sample::expand_a(p, &parts.rho);
-
-    // NTT forms of s1, s2 and t0
+    let a_hat;
     let mut s1_hat = [ZERO; MAX_L];
     let mut s2_hat = [ZERO; MAX_K];
     let mut t0_hat = [ZERO; MAX_K];
-    for j in 0..l {
-        s1_hat[j] = parts.s1[j];
-        ntt(&mut s1_hat[j]);
-    }
-    for i in 0..k {
-        s2_hat[i] = parts.s2[i];
-        ntt(&mut s2_hat[i]);
-        t0_hat[i] = parts.t0[i];
-        ntt(&mut t0_hat[i]);
-    }
-
-    // ρ″ = H(K ‖ rnd ‖ μ, 64): the private seed for the masks
     let mut rho_prime_prime = [0u8; 64];
-    h(&[&parts.key, rnd, mu], &mut rho_prime_prime);
+    // Let SigningKeyParts wipe the decoded key before trying masks.
+    {
+        let mut parts = SigningKeyParts::empty();
+        encode::sk_decode(p, sk, &mut parts);
+        a_hat = sample::expand_a(p, &parts.rho);
+
+        // NTT forms of s1, s2 and t0
+        for j in 0..l {
+            s1_hat[j] = parts.s1[j];
+            ntt(&mut s1_hat[j]);
+        }
+        for i in 0..k {
+            s2_hat[i] = parts.s2[i];
+            ntt(&mut s2_hat[i]);
+            t0_hat[i] = parts.t0[i];
+            ntt(&mut t0_hat[i]);
+        }
+
+        // ρ″ = H(K ‖ rnd ‖ μ, 64): the private seed for the masks
+        h(&[&parts.key, rnd, mu], &mut rho_prime_prime);
+    }
 
     // Work space, reused by every attempt
     let mut y = [ZERO; MAX_L];
@@ -397,8 +388,7 @@ pub fn sign_with_mu(
 
 /// Algorithm 3: checks a signature on `message`.
 ///
-/// A context over 255 bytes fails like a bad signature, as the FIPS 204
-/// errata asks (Algorithm 3 returns false rather than an error).
+/// This API reports an overlong context as `InvalidSignature`.
 pub fn verify(
     p: Params,
     pk: &[u8],

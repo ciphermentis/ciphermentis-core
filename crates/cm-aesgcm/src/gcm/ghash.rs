@@ -9,8 +9,8 @@ use crate::secret::wipe::{wipe_bytes, wipe_u128s};
 /// R = 11100001 ‖ 0^120 (§6.3).
 const R: u128 = 0xe1 << 120;
 
-/// Algorithm 1, X • Y. Every bit of X is processed the same way, with masks
-/// instead of branches, so the time does not depend on the values.
+/// Algorithm 1, X • Y. The loop has 128 steps and selects with masks.
+/// Timing of the compiled code depends on the compiler and target.
 pub fn multiply(x: u128, y: u128) -> u128 {
     let mut z = 0u128;
     let mut v = y;

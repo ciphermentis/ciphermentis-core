@@ -47,60 +47,60 @@ impl Adrs {
         ])
     }
 
-    /// ADRS[0:4] ← toByte(l, 4).
+    /// `ADRS[0:4]` ← toByte(l, 4).
     pub fn set_layer_address(&mut self, layer: u32) {
         self.set_word(0, layer);
     }
 
-    /// ADRS[4:16] ← toByte(t, 12). The tree index fits in 64 bits, so the
+    /// `ADRS[4:16]` ← toByte(t, 12). The tree index fits in 64 bits, so the
     /// first 4 of the 12 bytes stay zero.
     pub fn set_tree_address(&mut self, tree: u64) {
         self.0[4..8].fill(0);
         self.0[8..16].copy_from_slice(&tree.to_be_bytes());
     }
 
-    /// ADRS[16:20] ← toByte(Y, 4), and ADRS[20:32] ← toByte(0, 12).
+    /// `ADRS[16:20]` ← toByte(Y, 4), and `ADRS[20:32]` ← toByte(0, 12).
     pub fn set_type_and_clear(&mut self, address_type: u32) {
         self.set_word(16, address_type);
         self.0[20..32].fill(0);
     }
 
-    /// ADRS[20:24] ← toByte(i, 4).
+    /// `ADRS[20:24]` ← toByte(i, 4).
     pub fn set_key_pair_address(&mut self, i: u32) {
         self.set_word(20, i);
     }
 
-    /// toInt(ADRS[20:24], 4).
+    /// toInt(`ADRS[20:24]`, 4).
     pub fn key_pair_address(&self) -> u32 {
         self.word(20)
     }
 
-    /// ADRS[24:28] ← toByte(i, 4), for a WOTS+ chain.
+    /// `ADRS[24:28]` ← toByte(i, 4), for a WOTS+ chain.
     pub fn set_chain_address(&mut self, i: u32) {
         self.set_word(24, i);
     }
 
-    /// ADRS[24:28] ← toByte(i, 4), for a tree node.
+    /// `ADRS[24:28]` ← toByte(i, 4), for a tree node.
     pub fn set_tree_height(&mut self, i: u32) {
         self.set_word(24, i);
     }
 
-    /// ADRS[28:32] ← toByte(i, 4), for a step of a WOTS+ chain.
+    /// `ADRS[28:32]` ← toByte(i, 4), for a step of a WOTS+ chain.
     pub fn set_hash_address(&mut self, i: u32) {
         self.set_word(28, i);
     }
 
-    /// ADRS[28:32] ← toByte(i, 4), for a tree node.
+    /// `ADRS[28:32]` ← toByte(i, 4), for a tree node.
     pub fn set_tree_index(&mut self, i: u32) {
         self.set_word(28, i);
     }
 
-    /// toInt(ADRS[28:32], 4).
+    /// toInt(`ADRS[28:32]`, 4).
     pub fn tree_index(&self) -> u32 {
         self.word(28)
     }
 
-    /// ADRSc = ADRS[3] ‖ ADRS[8:16] ‖ ADRS[19] ‖ ADRS[20:32], as the SHA-2
+    /// ADRSc = `ADRS[3]` ‖ `ADRS[8:16]` ‖ `ADRS[19]` ‖ `ADRS[20:32]`, as the SHA-2
     /// functions hash it (§11.2).
     pub fn compressed(&self) -> [u8; 22] {
         let mut c = [0u8; 22];

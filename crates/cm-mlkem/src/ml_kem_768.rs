@@ -105,7 +105,9 @@ impl DecapsulationKey {
     /// Imports an expanded key, checking its length, the stored hash, and the
     /// encoding of the embedded encapsulation key.
     ///
-    /// Pairwise consistency is a separate check described in FIPS 203 §7.1.
+    /// Authenticate the entire private record before import. These checks
+    /// cover neither the decryption key's relation to the embedded public key
+    /// nor the rejection seed `z`. For recovery, use [`Self::from_bytes_checked`].
     ///
     /// # Errors
     ///
@@ -114,14 +116,44 @@ impl DecapsulationKey {
     /// fails.
     #[inline(always)]
     pub fn from_bytes(bytes: &[u8]) -> Result<DecapsulationKey, Error> {
+        if bytes.len() != DECAPSULATION_KEY_LEN {
+            return Err(Error::InvalidLength);
+        }
         with_stack_wiped::<STACK_KIB, _>(|| {
-            if bytes.len() != DECAPSULATION_KEY_LEN {
-                return Err(Error::InvalidLength);
-            }
             if !ml_kem::decapsulation_key_is_valid(PARAMS, bytes) {
                 return Err(Error::InvalidDecapsulationKey);
             }
             let mut key = DecapsulationKey([0u8; DECAPSULATION_KEY_LEN]);
+            key.0.copy_from_slice(bytes);
+            Ok(key)
+        })
+    }
+
+    /// Imports an authenticated backup for local provisioning or recovery.
+    /// Checks that private coefficients are below q, compares the embedded
+    /// key to a separately trusted public key, then
+    /// tests the pair with a fresh encapsulation (FIPS 203 §7.1).
+    ///
+    /// A successful exchange is a probabilistic consistency check. It cannot
+    /// authenticate the backup or detect changes to the rejection seed `z`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Self::from_bytes`], [`Error::InvalidDecapsulationKey`]
+    /// for a noncanonical private encoding or mismatched pair, or
+    /// [`Error::RandomGeneration`] if `rng` fails.
+    #[inline(always)]
+    pub fn from_bytes_checked(
+        bytes: &[u8],
+        expected: &EncapsulationKey,
+        rng: &mut impl CryptoRng,
+    ) -> Result<Self, Error> {
+        if bytes.len() != DECAPSULATION_KEY_LEN {
+            return Err(Error::InvalidLength);
+        }
+        with_stack_wiped::<STACK_KIB, _>(|| {
+            ml_kem::check_key_pair(PARAMS, bytes, expected.as_bytes(), rng)?;
+            let mut key = Self([0; DECAPSULATION_KEY_LEN]);
             key.0.copy_from_slice(bytes);
             Ok(key)
         })
@@ -203,3 +235,6 @@ impl fmt::Debug for Ciphertext {
         f.write_str("Ciphertext(..)")
     }
 }
+
+// These implementations use the key types of this parameter set.
+include!("seed.rs");

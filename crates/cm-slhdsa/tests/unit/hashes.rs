@@ -152,3 +152,13 @@ fn pure_message_sha256_length_boundaries() {
         );
     }
 }
+
+#[test]
+fn pure_verification_context_boundary() {
+    use crate::dsa::slh_dsa::{H_MSG_SHA256_PREFIX_LEN, pure_prefix};
+    for p in [SLH_DSA_SHA2_128F, SLH_DSA_SHAKE_256F] {
+        let prefix = |len| pure_prefix(p, 0, len, H_MSG_SHA256_PREFIX_LEN);
+        assert_eq!(prefix(255), Ok([0, 255]));
+        assert_eq!(prefix(256), Err(crate::Error::ContextTooLong));
+    }
+}

@@ -98,16 +98,20 @@ impl SigningKey {
     /// rebuilt from SK.seed and PK.seed, using the regeneration check in FIPS 205 §3.1.
     /// The check costs as much as key generation.
     ///
+    /// Authenticate the entire private record before import. The public key
+    /// cannot detect changes to `SK.prf`. During recovery, also compare
+    /// [`Self::verifying_key`] with the account's trusted verifying key.
+    ///
     /// # Errors
     ///
     /// [`Error::InvalidLength`] if `bytes` is not [`SIGNING_KEY_LEN`] bytes
     /// long, and [`Error::InvalidSigningKey`] if PK.root does not match.
     #[inline(always)]
     pub fn from_bytes(bytes: &[u8]) -> Result<SigningKey, Error> {
+        if bytes.len() != SIGNING_KEY_LEN {
+            return Err(Error::InvalidLength);
+        }
         with_stack_wiped::<STACK_KIB, _>(|| {
-            if bytes.len() != SIGNING_KEY_LEN {
-                return Err(Error::InvalidLength);
-            }
             if !slh_dsa::signing_key_is_valid(PARAMS, bytes) {
                 return Err(Error::InvalidSigningKey);
             }
@@ -237,3 +241,6 @@ impl fmt::Debug for Signature {
         f.write_str("Signature(..)")
     }
 }
+
+// These implementations use the key types of this parameter set.
+include!("checked.rs");

@@ -6,7 +6,7 @@
 pub mod data;
 
 use cm_aesgcm::{CryptoRng, RngError};
-pub use data::{hex, read_test_file};
+pub use data::hex;
 
 /// One test case from NIST's CAVP GCM files.
 pub struct GcmCase {
@@ -103,11 +103,13 @@ impl CryptoRng for TestRng {
     }
 }
 
-/// A generator that always fails.
+/// A generator that fails after writing part of the requested buffer.
 pub struct FailingRng;
 
 impl CryptoRng for FailingRng {
-    fn try_fill_bytes(&mut self, _dest: &mut [u8]) -> Result<(), RngError> {
+    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), RngError> {
+        let partial = dest.len() / 2;
+        dest[..partial].fill(0xa5);
         Err(RngError)
     }
 }

@@ -12,14 +12,12 @@ pub enum Error {
     InvalidSigningKey,
     /// The signature does not verify.
     InvalidSignature,
-    /// Signing was given a context longer than 255 bytes. (Verification
-    /// reports such a context as [`Error::InvalidSignature`], as the FIPS 204
-    /// errata asks.)
+    /// Signing was given a context longer than 255 bytes. Verification
+    /// reports this as [`Error::InvalidSignature`].
     ContextTooLong,
     /// The input has the wrong length.
     InvalidLength,
     /// Signing gave up after 1,000 rejected attempts, which FIPS 204 allows.
-    /// A correct run gets there with probability below 2⁻³⁰⁰.
     SigningAttemptsExhausted,
 }
 

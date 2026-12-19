@@ -7,6 +7,15 @@ use core::mem::MaybeUninit;
 use core::ptr::write_volatile;
 use core::sync::atomic::{Ordering, compiler_fence};
 
+/// Borrows scratch space and wipes it on normal return and on unwind.
+pub(crate) struct WipeOnDrop<'a>(pub(crate) &'a mut [u8]);
+
+impl Drop for WipeOnDrop<'_> {
+    fn drop(&mut self) {
+        wipe_bytes(self.0);
+    }
+}
+
 /// Sets `bytes` to zero.
 #[allow(unsafe_code)]
 pub fn wipe_bytes(bytes: &mut [u8]) {

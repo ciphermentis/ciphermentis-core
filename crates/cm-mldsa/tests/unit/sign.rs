@@ -36,10 +36,12 @@ fn signing_stops_exactly_at_the_attempt_limit() {
 
         // One fewer gives up, and leaves the signature buffer untouched
         if needed > 1 {
-            let mut failed = std::vec![0u8; p.signature_len()];
+            let original = std::vec![0xa5u8; p.signature_len()];
+            let mut failed = original.clone();
             assert!(!sign_with_mu(p, &sk, &mu, &rnd, &mut failed, needed - 1));
-            assert!(
-                failed.iter().all(|&b| b == 0),
+            assert_eq!(
+                failed,
+                original,
                 "μ = [{i}; 64], limit {}: output after giving up",
                 needed - 1
             );

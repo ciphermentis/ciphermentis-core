@@ -5,6 +5,11 @@ is 0.x, a minor-version bump marks a breaking change.
 
 ## 0.1.0 — unreleased
 
+- Added compact private seeds with generation, import, expansion and
+  checked recovery against a registered public key.
+- Exposed stack wipe sizes in KiB for application stack planning.
+- Drop guards clear both key-generation seeds and the temporary
+  encapsulation message on return, error and unwind.
 - ML-KEM-512, ML-KEM-768 and ML-KEM-1024 (FIPS 203) in the modules
   `ml_kem_512`, `ml_kem_768` and `ml_kem_1024`, which all have the same API.
   No feature flags: all three are always built.
@@ -13,20 +18,20 @@ is 0.x, a minor-version bump marks a breaking change.
 - FIPS 203 §§7.2–7.3 input checks in the `from_bytes` constructors, plus an
   encoding check on the encapsulation key embedded in an imported decapsulation
   key.
+- `DecapsulationKey::from_bytes_checked` checks private coefficient encoding,
+  matches the trusted public key and performs a fresh exchange.
+  The caller must authenticate the whole backup, including the rejection seed `z`.
 - Implicit rejection uses a full ciphertext comparison and masked key
   selection.
-- Secrets are wiped from memory in two ways. Work buffers that hold secrets or
-  values derived from them, including K-PKE's u and v and Keccak's working
-  values, are wiped as soon as they are no longer needed (FIPS 203 §3.3), and
-  decapsulation keys and shared secrets when dropped. Then key generation,
-  encapsulation, decapsulation and decapsulation-key import each zero the stack
-  they ran in before returning, and also if a panic, such as one from the
-  caller's `CryptoRng`, unwinds through them. That also clears the copies the
-  compiler makes: temporaries, spilled registers and moved values. It is best
-  effort: it relies on the compiler placing the zeroing over the operation's
-  frames, which Rust does not guarantee, and it does not clear CPU registers.
-  Rust can still leave copies of a moved value in the caller's own stack
-  frames, such as the key pair `generate` returns.
+- Secrets are wiped from memory in two ways. Work buffers that hold secrets
+  or values derived from them, including K-PKE's u and v and Keccak's
+  working values, are wiped as soon as they are no longer needed (FIPS 203
+  §3.3), and decapsulation keys and shared secrets when dropped. Then key
+  generation, encapsulation, decapsulation and decapsulation-key import
+  overwrite a fixed stack region on return or unwind. This may clear
+  compiler copies in overlapping stack frames. Coverage depends on the
+  compiled layout. CPU registers are outside the wipe. Rust can leave copies
+  in the caller's own stack frames, such as the key pair `generate` returns.
 - The stack zeroing covers a fixed 80 KiB, so those operations need at least
   that much stack on top of their caller's frames. The amount is the same in
   every build: unoptimized builds use the most stack (up to 63 KiB, for

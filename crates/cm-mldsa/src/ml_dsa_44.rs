@@ -72,8 +72,7 @@ impl VerifyingKey {
     /// # Errors
     ///
     /// [`Error::InvalidSignature`] if the signature is not valid for this key,
-    /// message and context, including when `context` is longer than 255 bytes
-    /// (FIPS 204 Algorithm 3 returns false, rather than an error, for that).
+    /// message and context, including when `context` is longer than 255 bytes.
     #[inline(always)]
     pub fn verify(
         &self,
@@ -95,16 +94,20 @@ impl SigningKey {
     /// Imports a key, checking its length, that s1 and s2 are in range, and
     /// that t0 and tr match the rest of the key.
     ///
+    /// Authenticate the entire private record before import. The public key
+    /// cannot detect changes to `K`. During recovery, also compare
+    /// [`Self::verifying_key`] with the account's trusted verifying key.
+    ///
     /// # Errors
     ///
     /// [`Error::InvalidLength`] if `bytes` is not [`SIGNING_KEY_LEN`] bytes
     /// long, and [`Error::InvalidSigningKey`] if another check fails.
     #[inline(always)]
     pub fn from_bytes(bytes: &[u8]) -> Result<SigningKey, Error> {
+        if bytes.len() != SIGNING_KEY_LEN {
+            return Err(Error::InvalidLength);
+        }
         with_stack_wiped::<KEY_STACK_KIB, _>(|| {
-            if bytes.len() != SIGNING_KEY_LEN {
-                return Err(Error::InvalidLength);
-            }
             if !ml_dsa::signing_key_is_valid(PARAMS, bytes) {
                 return Err(Error::InvalidSigningKey);
             }
@@ -140,8 +143,7 @@ impl SigningKey {
     /// - [`Error::ContextTooLong`] if `context` is longer than 255 bytes.
     /// - [`Error::RandomGeneration`] if `rng` fails.
     /// - [`Error::SigningAttemptsExhausted`] if FIPS 204's checks reject 1,000
-    ///   attempts in a row, which a correct run does with probability below
-    ///   2⁻³⁰⁰.
+    ///   attempts in a row.
     #[inline(always)]
     pub fn sign(
         &self,
@@ -233,3 +235,7 @@ impl fmt::Debug for Signature {
         f.write_str("Signature(..)")
     }
 }
+
+// These implementations use the key types of this parameter set.
+include!("checked.rs");
+include!("seed.rs");

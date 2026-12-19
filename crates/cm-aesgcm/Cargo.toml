@@ -5,6 +5,9 @@ description = "AES-GCM (FIPS 197, NIST SP 800-38D) authenticated encryption with
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+include.workspace = true
+readme = "README.md"
 keywords = ["aes", "gcm", "aead", "encryption", "no-std"]
 categories = ["cryptography", "no-std"]
 

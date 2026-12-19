@@ -2,7 +2,7 @@
 
 **Module-Lattice-Based Key-Encapsulation Mechanism**
 
-CipherMentis Core · `cm-mlkem` · 9 December 2026
+CipherMentis Core · `cm-mlkem` · 9 December 2026 · Crate notes updated 12 December 2026
 
 ## What ML-KEM is
 
@@ -119,6 +119,8 @@ NIST lists two potential corrections. Appendix A includes the NTT table entry `1
 `cm-mlkem` is a dependency-free `no_std` Rust crate. The `ml_kem_512`, `ml_kem_768`, and `ml_kem_1024` modules expose parameter-specific key and ciphertext types. They share the KEM, K-PKE, polynomial arithmetic, and SHA-3 code. The caller supplies the cryptographic random-bit generator.
 
 Decapsulation-key import checks the serialized length, the stored hash of the embedded encapsulation key, and that key’s coefficient encoding. `encapsulation_key()` returns that embedded key. Pairwise consistency is a separate check described in FIPS 203. [FIPS 203, §§7.1–7.3](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.203.pdf#page=44)
+
+For [recovery](../../../README.md#account-recovery), `DecapsulationKey::from_bytes_checked` also checks private coefficient encoding, compares the embedded key to an independently trusted public key, and tests the pair with a fresh local encapsulation. This probabilistic test cannot validate the rejection seed `z`. Authenticate the complete backup before import. Ordinary decapsulation retains implicit rejection. [FIPS 203, §7.1](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.203.pdf#page=45)
 
 The crate’s Rust tests cover 501 NIST ACVP cases across the three parameter sets, including exact implicit-rejection outputs. They use both of NIST’s current encapsulation–decapsulation test revisions, `FIPS203` and `FIPS203-tr1`. The crate also tests its SHA-3 and SHAKE functions against NIST vectors. The examples above record an independent OpenSSL 3.5.9 cross-check.
 

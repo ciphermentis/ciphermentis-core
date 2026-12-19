@@ -2,7 +2,7 @@
 
 **Module-Lattice-Based Digital Signature Algorithm**
 
-CipherMentis Core · `cm-mldsa` · 9 December 2026
+CipherMentis Core · `cm-mldsa` · 9 December 2026 · Crate notes updated 12 December 2026
 
 ## What ML-DSA is
 
@@ -116,6 +116,8 @@ NIST’s 31 July 2026 workbook lists pending corrections. Relevant examples clar
 `cm-mldsa` is a dependency-free `no_std` Rust crate. The `ml_dsa_44`, `ml_dsa_65`, and `ml_dsa_87` modules expose parameter-specific public-key, private-key, and signature types. They share the ML-DSA, polynomial arithmetic, and SHAKE code. The crate implements pure ML-DSA with hedged and deterministic signing and contexts of up to 255 bytes. It does not implement HashML-DSA. The caller supplies the cryptographic random-bit generator.
 
 Private-key import checks the serialized length, that `s₁` and `s₂` lie in `[−η, η]`, and that `t₀` and `tr` match the values recomputed from `ρ`, `s₁`, and `s₂`. `verifying_key()` returns the public key recomputed from the private key. Public keys and signatures need only the correct length, and verification rejects a malformed hint encoding. [FIPS 204, Algorithm 21](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.204.pdf#page=42) · [FIPS 204, Algorithm 25](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.204.pdf#page=44)
+
+The public key cannot validate the signing seed `K`. Authenticate all private bytes together with the account and key version before [recovery](../../../README.md#account-recovery). For contexts over 255 bytes, the Rust signing API returns `ContextTooLong` and verification returns `InvalidSignature`. The implementation caps signing at 1,000 attempts. The published minimum for a bounded loop is 814. [FIPS 204, Appendix C](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.204.pdf#page=62)
 
 The crate’s Rust tests cover 1,020 NIST ACVP cases across the three parameter sets. They cover key generation, and signing and verification through both the public API and the internal interface, including the external-`μ` cases. They use both of NIST’s current signing test revisions, `FIPS204` and `FIPS204-tr1`, and skip the 315 HashML-DSA cases. The crate reproduces the three known-answer signatures above byte for byte and tests its SHAKE functions against NIST vectors. The examples above record an independent OpenSSL 3.5.9 cross-check.
 

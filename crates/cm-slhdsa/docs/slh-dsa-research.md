@@ -2,7 +2,9 @@
 
 **Stateless Hash-Based Digital Signature Algorithm**
 
-CipherMentis Core · `cm-slhdsa` · 11 December 2026
+CipherMentis Core · `cm-slhdsa` · 11 December 2026 · Crate notes updated 12 December 2026
+
+The accompanying PDF and DOCX are abridged editions dated 11 December. Their test counts describe that snapshot.
 
 ## What SLH-DSA is
 
@@ -122,6 +124,8 @@ NIST’s FIPS 205 publication page lists the August 2024 final standard. FIPS 20
 For the SHA2-128 sets, the crate checks that the full SHA-256 input is shorter than 2⁶¹ bytes. Signing counts the message and context plus 82 bytes for the HMAC inner pad, `opt_rand`, and the pure-mode prefix. Verification counts the message and context plus 50 bytes for `R`, `PK.seed`, `PK.root`, and the prefix. [FIPS 205, §11.2.1](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.205.pdf#page=55) · [FIPS 180-4, §1](https://csrc.nist.gov/pubs/fips/180-4/upd1/final)
 
 Private-key import checks the serialized length and recomputes `PK.root` from `SK.seed` and `PK.seed`, as FIPS 205 §3.1 describes for regeneration. `verifying_key()` returns the `PK.seed ‖ PK.root` held in the private key. Public keys and signatures need only the correct length. [FIPS 205, §3.1](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.205.pdf#page=19)
+
+Root regeneration cannot detect changes to `SK.prf`. Authenticate the complete private record before [recovery](../../../README.md#account-recovery). During WOTS+ signing, the implementation computes each chain in guarded scratch space and copies the completed element to the signature. The guard wipes the scratch bytes on return and unwind.
 
 The crate’s Rust tests cover 912 NIST ACVP cases across the twelve parameter sets. They cover key generation from both of NIST’s current test revisions, `FIPS205` and `FIPS205-tr1`, and signing and verification through both the public API and the internal interface, and skip the 456 HashSLH-DSA cases. The crate reproduces the three known-answer signatures above byte for byte and tests its SHA-2, HMAC, and SHAKE functions against NIST vectors. The examples above record an independent OpenSSL 3.5.9 cross-check.
 

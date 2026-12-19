@@ -47,19 +47,17 @@ pub fn byte_decode(d: usize, bytes: &[u8], f: &mut Poly) {
     }
 }
 
-/// Whether every 12-bit number in `bytes` is below q (the encapsulation key check).
+/// Whether every 12-bit number in `bytes` is below q. Scan every pair
+/// because recovery also uses this check on the private coefficients.
 pub fn is_reduced_12(bytes: &[u8]) -> bool {
-    let mut i = 0;
-    while i + 3 <= bytes.len() {
+    let mut valid = true;
+    for bytes in bytes.chunks_exact(3) {
         // Three bytes hold two 12-bit numbers
-        let first = bytes[i] as u16 | ((bytes[i + 1] & 0x0f) as u16) << 8;
-        let second = (bytes[i + 1] >> 4) as u16 | (bytes[i + 2] as u16) << 4;
-        if first >= Q || second >= Q {
-            return false;
-        }
-        i += 3;
+        let first = bytes[0] as u16 | ((bytes[1] & 0x0f) as u16) << 8;
+        let second = (bytes[1] >> 4) as u16 | (bytes[2] as u16) << 4;
+        valid &= (first < Q) & (second < Q);
     }
-    true
+    valid
 }
 
 /// Compress_d: shrinks x to d bits, round(2ᵈ·x / q).

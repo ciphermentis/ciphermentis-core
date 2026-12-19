@@ -1,0 +1,29 @@
+name: Nightly functional tests
+
+on:
+  schedule:
+    # 02:17 in Asia/Manila
+    - cron: '17 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-functional-tests-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  scenarios:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      RUSTUP_TOOLCHAIN: stable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+      - run: rustc -vV
+      - name: Run all parameter sets and ten rounds with fresh keys
+        run: sh scripts/test-scenarios.sh 10

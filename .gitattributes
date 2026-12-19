@@ -1,0 +1,3 @@
+# Fixture hashes cover the original bytes, including mixed LF and CRLF files.
+crates/*/tests/data/*.rsp -text
+crates/*/tests/data/*.json -text

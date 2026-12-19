@@ -7,7 +7,7 @@ use crate::common::error::Error;
 use crate::common::rng::CryptoRng;
 use crate::gcm::aes_gcm::{self, ExpandedKey, STACK_KIB};
 use crate::secret::constant_time;
-use crate::secret::wipe::{wipe_bytes, with_stack_wiped};
+use crate::secret::wipe::{WipeOnDrop, wipe_bytes, with_stack_wiped};
 
 // The key size this file uses
 const PARAMS: Params = AES_128;
@@ -30,13 +30,10 @@ pub const TAG_LEN: usize = 16;
 pub fn generate(rng: &mut impl CryptoRng) -> Result<Key, Error> {
     with_stack_wiped::<STACK_KIB, _>(|| {
         let mut bytes = [0u8; KEY_LEN];
-        let result = if rng.try_fill_bytes(&mut bytes).is_ok() {
-            Ok(Key::expand(&bytes))
-        } else {
-            Err(Error::RandomGeneration)
-        };
-        wipe_bytes(&mut bytes);
-        result
+        let key = WipeOnDrop(&mut bytes);
+        rng.try_fill_bytes(key.0)
+            .map_err(|_| Error::RandomGeneration)?;
+        Ok(Key::expand(key.0))
     })
 }
 
@@ -65,10 +62,8 @@ impl Key {
     /// [`Error::InvalidLength`] if `bytes` is not [`KEY_LEN`] bytes long.
     #[inline(always)]
     pub fn from_bytes(bytes: &[u8]) -> Result<Key, Error> {
-        with_stack_wiped::<STACK_KIB, _>(|| {
-            let bytes: &[u8; KEY_LEN] = bytes.try_into().map_err(|_| Error::InvalidLength)?;
-            Ok(Key::expand(bytes))
-        })
+        let bytes: &[u8; KEY_LEN] = bytes.try_into().map_err(|_| Error::InvalidLength)?;
+        Ok(with_stack_wiped::<STACK_KIB, _>(|| Key::expand(bytes)))
     }
 
     /// The key's bytes. Keep them secret.
@@ -145,6 +140,9 @@ impl fmt::Debug for Key {
 
 /// Nonce (public), the IV of SP 800-38D: send it with the ciphertext.
 ///
+/// This crate does not track nonces. Coordinate allocation across senders
+/// and restarts and retire the key before the sequence runs out.
+///
 /// Use a fresh nonce for each encryption under a key, including when only
 /// the associated data changes. Decryption may use the original nonce again. SP 800-38D
 /// allows two ways to choose nonces; use one of them, not both, for a given
@@ -190,6 +188,7 @@ impl Nonce {
 /// Tag (public): authenticates the ciphertext and the associated data. Send it
 /// with them.
 #[derive(Clone, Copy, Eq, Debug)]
+#[must_use = "Store or transmit this tag with the ciphertext"]
 pub struct Tag([u8; TAG_LEN]);
 
 impl Tag {

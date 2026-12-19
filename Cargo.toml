@@ -1,6 +1,5 @@
 [workspace]
 resolver = "3"
-# Add each crate here once its Cargo.toml has a [package] section.
 members = ["crates/cm-aesgcm", "crates/cm-mldsa", "crates/cm-mlkem", "crates/cm-slhdsa"]
 
 # SLH-DSA hashes millions of times per signature, so this workspace builds it
@@ -14,6 +13,14 @@ opt-level = 3
 edition = "2024"
 rust-version = "1.85"
 license = "MIT OR Apache-2.0"
+repository = "https://github.com/ciphermentis/ciphermentis-core"
+# Keep the large vector suites and research exports in the repository.
+# Archive tests use only the small block cipher, KEM and hash fixtures.
+include = [
+    "/src/**", "/README.md", "/CHANGELOG.md", "/NOTICE", "/LICENSE-*",
+    "/tests/**", "!/tests/*vectors.rs", "!/tests/common/vectors.rs",
+    "!/tests/data/gcm*.rsp", "!/tests/data/*-DSA-*.json",
+]
 
 [workspace.lints.rust]
 unsafe_code = "deny"

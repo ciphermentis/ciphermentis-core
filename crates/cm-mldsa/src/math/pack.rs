@@ -11,12 +11,12 @@ pub fn bit_length(x: u32) -> u32 {
 }
 
 /// Writes each number of `values` in `bits` bits. `out` must be 32·bits bytes.
-fn pack_bits(values: &Poly, bits: u32, out: &mut [u8]) {
+fn pack_bits(values: impl Iterator<Item = u32>, bits: u32, out: &mut [u8]) {
     let mut buffer: u64 = 0;
     let mut buffered = 0;
     let mut index = 0;
-    for i in 0..256 {
-        buffer |= (values[i] as u64) << buffered;
+    for value in values {
+        buffer |= (value as u64) << buffered;
         buffered += bits;
         // Write out full bytes
         while buffered >= 8 {
@@ -49,16 +49,14 @@ fn unpack_bits(bytes: &[u8], bits: u32, values: &mut Poly) {
 
 /// Algorithm 16: packs numbers in [0, b].
 pub fn simple_bit_pack(w: &Poly, b: u32, out: &mut [u8]) {
-    pack_bits(w, bit_length(b), out);
+    pack_bits(w.iter().copied(), bit_length(b), out);
 }
 
 /// Algorithm 17: packs numbers in [−a, b], stored as b − w.
 pub fn bit_pack(w: &Poly, a: u32, b: u32, out: &mut [u8]) {
-    let mut shifted = ZERO;
-    for i in 0..256 {
-        shifted[i] = field::sub(b, w[i]);
-    }
-    pack_bits(&shifted, bit_length(a + b), out);
+    // Encode one coefficient at a time to avoid another copy of a secret polynomial.
+    let shifted = w.iter().map(|&value| field::sub(b, value));
+    pack_bits(shifted, bit_length(a + b), out);
 }
 
 /// Algorithm 18: unpacks numbers in [0, b]. `b + 1` must be a power of two.

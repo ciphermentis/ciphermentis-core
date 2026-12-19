@@ -7,6 +7,15 @@ use core::mem::MaybeUninit;
 use core::ptr::write_volatile;
 use core::sync::atomic::{Ordering, compiler_fence};
 
+/// Wipes the borrowed array on success, early return, or panic unwinding.
+pub(crate) struct WipeOnDrop<'a, const N: usize>(pub(crate) &'a mut [u8; N]);
+
+impl<const N: usize> Drop for WipeOnDrop<'_, N> {
+    fn drop(&mut self) {
+        wipe_bytes(self.0);
+    }
+}
+
 /// Sets `bytes` to zero.
 #[allow(unsafe_code)]
 pub fn wipe_bytes(bytes: &mut [u8]) {

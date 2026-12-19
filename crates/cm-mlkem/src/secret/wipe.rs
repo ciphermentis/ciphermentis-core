@@ -9,6 +9,15 @@ use core::sync::atomic::{Ordering, compiler_fence};
 
 use crate::math::poly::Poly;
 
+/// Wipes the borrowed array on success, early return, or panic unwinding.
+pub(crate) struct WipeOnDrop<'a, const N: usize>(pub(crate) &'a mut [u8; N]);
+
+impl<const N: usize> Drop for WipeOnDrop<'_, N> {
+    fn drop(&mut self) {
+        wipe_bytes(self.0);
+    }
+}
+
 /// Sets `bytes` to zero.
 #[allow(unsafe_code)]
 pub fn wipe_bytes(bytes: &mut [u8]) {

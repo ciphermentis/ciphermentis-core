@@ -5,6 +5,9 @@ is 0.x, a minor-version bump marks a breaking change.
 
 ## 0.1.0 — unreleased
 
+- Exposed stack wipe sizes in KiB for application stack planning.
+- A drop guard clears the temporary key bytes during generation, including
+  when the generator returns an error or unwinds.
 - AES-GCM authenticated encryption (FIPS 197, NIST SP 800-38D) with the three
   AES key sizes in the modules `aes_128_gcm`, `aes_192_gcm` and
   `aes_256_gcm`, which all have the same API: `generate` and
@@ -35,23 +38,22 @@ is 0.x, a minor-version bump marks a breaking change.
   circuit of logic gates (Boyar and Peralta's) applied to all 16 bytes of the
   state at once, and MixColumns doubles bytes with masks. GHASH multiplies in
   GF(2^128) with masks rather than branches (SP 800-38D Algorithm 1). Rust
-  does not promise that the compiled code keeps these properties, and no
-  timing tool has checked them.
+  does not promise that the compiled code keeps these properties.
+  Target-specific timing validation is pending.
 - The cost is speed: in a release build on arm64, encryption and decryption
   ran at about 39 MB/s with AES-128, 33 MB/s with AES-192 and 29 MB/s with
   AES-256, far slower than code that uses the processor's AES instructions.
+- `Tag` is marked `#[must_use]` so discarding the result of a successful
+  encryption after `?` triggers the default unused-result warning.
 - Secrets are wiped from memory in two ways. Keys (the key bytes, the round
   keys and the hash subkey H) are wiped when dropped, and work buffers that
   hold secrets, such as the S-box's bit planes, the GHASH state, the key
   stream and the expected tag, when no longer needed. Then key generation,
-  key import, encryption and decryption each zero the stack they ran in
-  before returning, and also if a panic, such as one from the caller's
-  `CryptoRng`, unwinds through them. That also clears the copies the compiler
-  makes: temporaries, spilled registers and moved values. It is best effort:
-  it relies on the compiler placing the zeroing over the operation's frames,
-  which Rust does not guarantee, and it does not clear CPU registers. Rust can
-  still leave copies of a moved value in the caller's own stack frames, such
-  as the key `generate` returns. Messages are encrypted and decrypted in the
+  key import, encryption and decryption overwrite a fixed stack region on
+  return or unwind. This may clear compiler copies in overlapping stack
+  frames. Coverage depends on the compiled layout. CPU registers are outside
+  the wipe. Rust can leave copies in the caller's own stack frames, such as
+  the key `generate` returns. Messages are encrypted and decrypted in the
   caller's buffer, which the crate does not wipe.
 - All work buffers live on the stack and are small: the operations use under
   2 KiB (5 KiB unoptimized), and unwinding after a panic in the caller's

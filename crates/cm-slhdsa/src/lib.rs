@@ -1,6 +1,10 @@
 //! SLH-DSA (FIPS 205) post-quantum stateless hash-based digital signatures,
 //! with no dependencies.
 //!
+//! **Experimental.** This implementation has not undergone independent
+//! cryptographic review or target-specific timing validation. Do not use it
+//! to protect production data.
+//!
 //! Pick a parameter set: one of the twelve modules below, named as in FIPS
 //! 205. SHA2 or SHAKE names the hash family; 128, 192 and 256 give security
 //! categories 1, 3 and 5; `s` sets have small signatures but slow signing,
@@ -80,6 +84,10 @@ pub mod slh_dsa_shake_256s;
 
 pub use common::error::Error;
 pub use common::rng::{CryptoRng, RngError};
+
+/// Stack region overwritten in KiB by operations that wipe temporary storage.
+/// Budget additional space for the caller, result and other live stack frames.
+pub const STACK_WIPE_KIB: usize = dsa::slh_dsa::STACK_KIB;
 
 // Tests can use std
 #[cfg(test)]

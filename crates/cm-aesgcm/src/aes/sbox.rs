@@ -49,8 +49,8 @@ pub fn sub_bytes(bytes: &mut [u8; 16]) {
     wipe_u16s(&mut planes);
 }
 
-/// The S-box circuit of Boyar and Peralta, on bit planes: q[0] holds the
-/// least significant bit of every byte, q[7] the most significant. Inputs
+/// The S-box circuit of Boyar and Peralta, on bit planes: `q[0]` holds the
+/// least significant bit of every byte, `q[7]` the most significant. Inputs
 /// x0..x7 and outputs s0..s7 number the bits from the most significant down.
 #[rustfmt::skip]
 fn sbox_circuit(q: &mut [u16; 8]) {

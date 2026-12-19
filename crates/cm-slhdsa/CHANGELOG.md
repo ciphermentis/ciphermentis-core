@@ -5,6 +5,10 @@ is 0.x, a minor-version bump marks a breaking change.
 
 ## 0.1.0 — unreleased
 
+- Added optional verification before returning a signature in both modes.
+- Exposed stack wipe sizes in KiB for application stack planning.
+- Drop guards clear key-generation seeds and signing randomness on
+  return, error and unwind.
 - The twelve SLH-DSA parameter sets of FIPS 205 in the modules
   `slh_dsa_sha2_128s`, `slh_dsa_shake_128s`, … `slh_dsa_shake_256f`, which all
   have the same API, the same as `cm-mldsa`'s. No feature flags: all twelve
@@ -43,25 +47,25 @@ is 0.x, a minor-version bump marks a breaking change.
 - Secrets pass only through the hash functions: which chains, tree nodes and
   FORS leaves are used depends on the public message digest, and there are no
   other secret-dependent branches, indices or divisions. Rust does not promise
-  that the compiled code keeps this property, and no timing tool has checked
-  it.
+  that the compiled code keeps this property. Target-specific timing
+  validation is pending.
 - Verification treats its inputs as public: its timing can depend on the
   message, signature and key. It compares the final root in constant time and
   runs inside the stack wiping, but adds no other protection for confidential
   messages or signatures (FIPS 205 §3.1).
+- WOTS+ signing copies only completed chain elements into the signature.
+  Drop guards wipe the chain buffers on return and unwind.
 - Secrets are wiped from memory in two ways. Work buffers that hold secrets,
   such as WOTS+ and FORS secret values, hash states and the key-generation
   seeds, are wiped when they are no longer needed (FIPS 205 §3.1), and
-  signing keys when dropped. Then key generation, signing-key import, signing
-  and verification each zero the stack they ran in before returning, and also
-  if a panic, such as one from the caller's `CryptoRng`, unwinds through them.
-  That also clears the copies the compiler makes: temporaries, spilled
-  registers and moved values. It is best effort: it relies on the compiler
-  placing the zeroing over the operation's frames, which Rust does not
-  guarantee, and it does not clear CPU registers. Rust can still leave copies
-  of a moved value in the caller's own stack frames, such as the key pair
-  `generate` returns. Signatures are public and up to 49,856 bytes, so
-  `sign` keeps the signature in the caller's frame, outside the zeroed stack.
+  signing keys when dropped. Then key generation, signing-key import,
+  signing and verification overwrite a fixed stack region on return or
+  unwind. This may clear compiler copies in overlapping stack frames.
+  Coverage depends on the compiled layout. CPU registers are outside the
+  wipe. Rust can leave copies in the caller's own stack frames, such as the
+  key pair `generate` returns. Signatures are public and up to 49,856 bytes,
+  so `sign` keeps the signature in the caller's frame, outside the zeroed
+  stack.
 - All work buffers live on the stack and are small: the operations use at
   most 7 KiB (14 KiB unoptimized), and unwinding after a panic in the
   caller's `CryptoRng` up to 25 KiB (27 KiB). The stack zeroing covers a

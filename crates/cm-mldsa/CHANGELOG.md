@@ -5,6 +5,13 @@ is 0.x, a minor-version bump marks a breaking change.
 
 ## 0.1.0 — unreleased
 
+- Added compact private seeds with generation, import, expansion and
+  checked recovery against a registered public key.
+- Added optional verification before returning a signature in both modes.
+- Exposed stack wipe sizes in KiB for application stack planning.
+- Packing now streams coefficients directly, without a second polynomial
+  buffer. Signing drops the decoded key before the attempt loop. Drop guards
+  clear key-generation and signing randomness on return, error and unwind.
 - ML-DSA-44, ML-DSA-65 and ML-DSA-87 (FIPS 204) in the modules `ml_dsa_44`,
   `ml_dsa_65` and `ml_dsa_87`, which all have the same API. No feature flags:
   all three are always built.
@@ -18,37 +25,31 @@ is 0.x, a minor-version bump marks a breaking change.
   that t0 and tr match the key rebuilt from ρ, s1 and s2. Verifying keys and
   signatures only need the right length; a malformed hint fails verification.
 - A context longer than 255 bytes makes signing return `ContextTooLong` and
-  verification return `InvalidSignature`, as the FIPS 204 errata asks
-  (Algorithm 3 returns false rather than an error).
+  verification return `InvalidSignature`.
 - `sign_deterministic` carries FIPS 204's caution: the deterministic variant
   should not be used where side-channel attacks are a concern and cannot be
   otherwise mitigated (§3.4), and its timing can reveal information about the
   message (§3.6.1).
 - Signing gives up after 1,000 rejected attempts with
-  `SigningAttemptsExhausted`, writing no signature and wiping the attempts'
-  work buffers, as FIPS 204 requires of a limited loop (§6.2, footnote 10).
-  FIPS 204 recommends no limit but allows one of at least 814 attempts
-  (Appendix C); with the repetition rates revised in NIST's errata workbook,
-  the minimum becomes 821. A correct run reaches 1,000 with probability below
-  2⁻³⁰⁰, and the limit keeps ExpandMask's 16-bit counter from wrapping.
+  `SigningAttemptsExhausted` and leaves the output unchanged. FIPS 204
+  recommends no limit and allows one of at least 814 attempts (Appendix C,
+  Table 3). The cap also keeps ExpandMask's 16-bit counter from wrapping.
 - Field arithmetic, rounding, packing and norm checks on secret numbers are
   written without secret-dependent branches or division. Rust does not promise
-  that the compiled code keeps this property, and no timing tool has checked
-  it.
+  that the compiled code keeps this property. Target-specific timing
+  validation is pending.
 - Verification treats its inputs as public, as FIPS 204 does: its timing can
   depend on the message, signature and key. It compares c̃ in constant time and
   wipes its buffers, but adds no other protection for confidential messages or
   signatures (FIPS 204 §3.6.3).
-- Secrets are wiped from memory in two ways. Work buffers that hold secrets or
-  values derived from them, including μ, the masks, the challenge and Keccak's
-  working values, are wiped as soon as they are no longer needed (FIPS 204
-  §3.6.3), and signing keys when dropped. Key generation, signing-key import,
-  verifying-key derivation, signing and verification then overwrite a fixed
-  stack region on return or unwind. This can clear compiler-generated
-  temporaries and spilled values that occupied the same region. Coverage
-  depends on the compiled stack layout. The wipe does not clear CPU registers.
-  Rust can still leave copies of a moved value in the caller's own stack
-  frames, such as the key pair `generate` returns.
+- Signing reuses scratch buffers across attempts and wipes them on loop
+  exit, after success or exhaustion. Signing keys are wiped on drop. Key
+  generation, signing-key import, verifying-key derivation, signing and
+  verification then overwrite a fixed stack region on return or unwind. This
+  can clear compiler-generated temporaries and spilled values that occupied
+  the same region. Coverage depends on the compiled stack layout. The wipe
+  does not clear CPU registers. Rust can still leave copies of a moved value
+  in the caller's own stack frames, such as the key pair `generate` returns.
 - All work buffers live on the stack. The stack zeroing covers a fixed amount,
   so each operation needs at least that much stack on top of its caller's
   frames: signing 336 KiB; key generation, signing-key import and

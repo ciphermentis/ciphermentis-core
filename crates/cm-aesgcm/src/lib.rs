@@ -1,6 +1,10 @@
 //! AES-GCM authenticated encryption (FIPS 197 and NIST SP 800-38D), with no
 //! dependencies.
 //!
+//! **Experimental.** This implementation has not undergone independent
+//! cryptographic review or target-specific timing validation. Do not use it
+//! to protect production data.
+//!
 //! Pick a key size: [`aes_128_gcm`], [`aes_192_gcm`] or [`aes_256_gcm`]. A
 //! key encrypts a message in place and returns a tag that authenticates the
 //! ciphertext together with associated data, such as a header sent in the
@@ -38,8 +42,8 @@
 //! the key through the CPU cache. Here the S-box is computed by a
 //! fixed circuit of logic gates instead, GHASH multiplies with masks rather
 //! than branches, and tags are compared in constant time. Rust does not
-//! promise that the compiled code keeps these properties, and no timing tool
-//! has checked them.
+//! promise that the compiled code keeps these properties. Target-specific
+//! timing validation is pending.
 //!
 //! The price is speed: in a release build on arm64, encryption and decryption
 //! ran at about 39 MB/s with AES-128 and 29 MB/s with AES-256, far slower than
@@ -60,6 +64,20 @@
 //! The zeroing covers a fixed 48 KiB of stack in every build, so each
 //! operation needs that much on top of your own frames. On arm64 with rustc
 //! 1.98, each ran on a new thread with a 48 KiB stack.
+//!
+//! # Keep the authentication tag
+//!
+//! Discarding the tag leaves the recipient unable to authenticate the message.
+//!
+//! ```compile_fail
+//! #![deny(unused_must_use)]
+//! use cm_aesgcm::{Error, aes_256_gcm::{Key, Nonce}};
+//!
+//! fn send(key: &Key, nonce: &Nonce, buf: &mut [u8]) -> Result<(), Error> {
+//!     key.encrypt(nonce, b"", buf)?;
+//!     Ok(())
+//! }
+//! ```
 
 #![no_std]
 
@@ -74,6 +92,10 @@ pub mod aes_256_gcm;
 
 pub use common::error::Error;
 pub use common::rng::{CryptoRng, RngError};
+
+/// Stack region overwritten in KiB by operations that wipe temporary storage.
+/// Budget additional space for the caller, result and other live stack frames.
+pub const STACK_WIPE_KIB: usize = gcm::aes_gcm::STACK_KIB;
 
 // Tests can use std
 #[cfg(test)]

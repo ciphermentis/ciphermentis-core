@@ -7,7 +7,7 @@ pub mod data;
 pub mod json;
 
 use cm_mldsa::{CryptoRng, RngError};
-pub use data::{hex, read_test_file};
+use data::read_test_file;
 use json::Json;
 
 // NIST's ML-DSA test files, read at run time (the tr1 file is 18 MB)
@@ -90,11 +90,13 @@ impl CryptoRng for TestRng {
     }
 }
 
-/// A generator that always fails.
+/// A generator that fails after writing part of the requested buffer.
 pub struct FailingRng;
 
 impl CryptoRng for FailingRng {
-    fn try_fill_bytes(&mut self, _dest: &mut [u8]) -> Result<(), RngError> {
+    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), RngError> {
+        let partial = dest.len() / 2;
+        dest[..partial].fill(0xa5);
         Err(RngError)
     }
 }

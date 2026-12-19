@@ -1,5 +1,9 @@
 # ciphermentis-core
 
+**Experimental.** Independent cryptographic review and target-specific timing
+validation are pending. [Do not rely on this code in production.](#production-readiness)
+See the [security policy](SECURITY.md) to request a private reporting channel.
+
 The post-quantum cryptography under CipherMentis: ML-DSA and SLH-DSA digital
 signatures (FIPS 204 and FIPS 205) and the ML-KEM key-encapsulation mechanism
 (FIPS 203), with AES-GCM authenticated encryption (FIPS 197 and SP 800-38D)
@@ -61,8 +65,9 @@ prover's verifying key, which it must already trust as the prover's, for
 example one registered with the account. The signing key never leaves the
 prover, and ML-DSA is designed so that neither the verifying key nor earlier
 signatures let anyone produce a new valid signature. For replay protection,
-the verifier ties each challenge to the current authentication attempt and
-accepts a successful response only once.
+the verifier ties each challenge to the current account, service and login
+attempt, sets a short expiry and atomically consumes a successful challenge
+once. Login does not authenticate later encapsulations or messages.
 
 Signing and verification each take a `context` of up to 255 bytes, which is
 hashed together with the message. The verifier supplies the context separately.
@@ -71,15 +76,22 @@ its intended use. Each verification path must supply its own expected context.
 
 ### Account management
 
-An account is a pair of key pairs: ML-DSA to prove who it is and sign what it
-sends, ML-KEM to receive payloads. The crates handle the key material:
+The example account uses an ML-DSA pair to authenticate and sign messages
+and a separate ML-KEM pair to receive payloads. Applications manage account
+identity, key registration, rotation, revocation and backups.
 
 - **Generation.** `generate` draws each key pair from the caller's random-bit
-  generator; if the generator fails, it returns an error instead of a key.
-- **Encoding.** Keys, signatures and ciphertexts are fixed-length byte arrays
-  in the FIPS 203, 204 and 205 encodings (`as_bytes`, `from_bytes`). ML-DSA
-  and ML-KEM private keys use the expanded encoding, not the seed; an SLH-DSA
-  private key is its two secret seeds and its public key.
+  generator. If the generator fails, key generation returns an error.
+- **Encoding.** Keys, signatures and ciphertexts use fixed-length byte arrays
+  (`as_bytes`, `from_bytes`). ML-DSA signing keys and ML-KEM decapsulation
+  keys use expanded encodings. An SLH-DSA private key contains its two
+  secret seeds and its public key.
+- **Compact storage.** Each ML-DSA and ML-KEM module also has a distinct
+  `Seed` type. Use `Seed::generate(rng)` and `seed.expand()` when you want
+  to retain the seed. Protect `seed.as_bytes()` as private key material.
+  ML-DSA uses 32 bytes (ξ), ML-KEM uses 64 bytes (`d || z`). The ordinary
+  `generate` function discards the seed. Never reuse seeds across algorithms,
+  parameter sets or accounts. See the [NIST key format FAQ](https://csrc.nist.gov/Projects/Post-Quantum-Cryptography/faqs).
 - **Import checks.** `SigningKey::from_bytes` checks the serialized length,
   that s₁ and s₂ lie in [−η, η], and that t₀ and tr match the values
   recomputed from ρ, s₁ and s₂. `DecapsulationKey::from_bytes` checks the
@@ -94,62 +106,113 @@ sends, ML-KEM to receive payloads. The crates handle the key material:
   belongs to the signing key (ML-DSA recomputes it; an SLH-DSA signing key
   holds it, checked on import), so a claimed verifying key can be checked
   against its signing key. `DecapsulationKey::encapsulation_key` returns the
-  encapsulation key embedded in the decapsulation key; pairwise consistency,
-  whether the two halves work together, is a separate check described in
-  FIPS 203 §7.1.
+  encapsulation key embedded in the decapsulation key. Use the separate
+  [recovery check](#account-recovery) to test whether the pair works together.
 - **Signing mode.** `sign` is hedged: it draws 32 fresh random bytes for each
   signature, the FIPS 204 default. `sign_deterministic` uses 32 zero bytes
   instead, for a signer with no fresh randomness at signing time; FIPS 204 says
   not to use it where side-channel attacks, fault attacks in particular, are a
   concern and cannot be otherwise mitigated (§3.4). Both give up with an error
-  after 1,000 rejected attempts, which FIPS 204 allows and a correct run
-  reaches with probability below 2⁻³⁰⁰. SLH-DSA's `sign` draws n fresh random
-  bytes (16, 24 or 32), and its `sign_deterministic` uses the public seed
+  after 1,000 rejected attempts. This exceeds the minimum of 814 in
+  [FIPS 204 Appendix C, Table 3](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.204.pdf#page=62).
+  SLH-DSA's `sign` draws n fresh random bytes (16, 24 or 32), and its
+  `sign_deterministic` uses the public seed
   instead (FIPS 205 §9.2); FIPS 205 says each key pair should be used for only
   one of the two (§9.1). SLH-DSA uses no rejection loop. Signing can still
   return an input-length error, and hedged signing can return an RNG error.
-- **Secrets in memory.** Signing keys, decapsulation keys, shared secrets and
+- **Checked signing.** For public messages, `sign_checked(rng, message, context, &expected)`
+  and `sign_deterministic_checked(message, context, &expected)` verify against
+  a separately trusted public key before returning a signature. A mismatch
+  returns `InvalidSignature`. Budget for one extra verification. This check
+  cannot guarantee fault resistance. The signing mode rules still apply.
+- **Secrets in memory.** Seeds, signing keys, decapsulation keys, shared secrets and
   AES-GCM keys are zeroed when dropped. The cryptographic operations listed
   below also attempt to clear their stack workspace on return or unwind (see
-  [Secrets on the stack](#secrets-on-the-stack)).
+  [Secrets on the stack](#secrets-on-the-stack)). Seeds do not implement
+  `Clone` or `Copy`. Prefer borrowing keys and clear any caller-owned copies.
+
+### Account recovery
+
+**Authenticate the entire private record before parsing it.** A structurally
+valid private key can belong to another account or contain altered bytes.
+The public key cannot check ML-DSA’s signing seed `K`, SLH-DSA’s `SK.prf`
+or ML-KEM’s rejection seed `z`. The ordinary ML-KEM import checks the
+embedded public key and hash. A mismatched private half can still pass.
+
+1. Encrypt and authenticate the complete backup under an independently
+   protected wrapping key. Use a fresh nonce for every save. Bind the format,
+   account ID, algorithms, parameter sets and key version as associated data.
+2. On restore, obtain the expected metadata and registered public keys
+   independently of the backup. Enforce the current version from trusted,
+   rollback-resistant state. A valid old backup can still authenticate.
+3. Verify the tag before importing any private key. For a seed backup use
+   `Seed::from_bytes(bytes)?.expand_checked(&expected)` with the registered
+   public key of the same parameter set. The seed import checks length only.
+   The public key cannot validate ML-KEM's `z`, even after regeneration.
+   For expanded backups, compare each restored
+   `SigningKey::verifying_key()` to its registered key. Call
+   `DecapsulationKey::from_bytes_checked(bytes, &expected, rng)` for ML-KEM.
+   It rejects noncanonical private coefficients, checks the embedded key
+   against the trusted key and compares the secrets from a fresh local
+   exchange. The pairwise check follows
+   [FIPS 203 §7.1](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.203.pdf#page=45).
+   This probabilistic check cannot validate every private byte.
+4. Enable the account only after all checks succeed. Protect and clear
+   temporary plaintext copies, including on errors.
 
 ### Payload management
 
-- **Confidentiality.** The sender uses the recipient's encapsulation key to
-  produce a ciphertext and a 32-byte shared secret, and sends the ciphertext.
-  The recipient uses its decapsulation key and the ciphertext to derive its
-  copy of the secret. The secret keys the payload's authenticated cipher,
-  such as AES-256-GCM from `cm-aesgcm`, directly or through a key-derivation
-  function. The ciphertext constructor rejects a wrong length. For a
-  correctly sized ciphertext, decapsulation returns the derived secret if
-  re-encryption matches, or a deterministic fallback secret otherwise
-  (FIPS 203 Algorithm 18). The recipient checks the payload's authentication
-  tag before releasing the plaintext.
-- **Authenticated encryption.** AES-GCM decrypts only if the tag matches the
-  ciphertext, the nonce and the associated data, such as a header sent in the
-  clear; otherwise it returns an error and leaves the payload as it was. The
-  tag shows only that the sender held the key, not which account sent it. Each
-  message encrypted under a key needs a nonce not yet used to encrypt with
-  that key.
-  When using random nonces from `Nonce::generate`, SP 800-38D §8.3 limits
-  encryption to 2³² invocations in total across all devices using that key.
-- **Key authenticity.** The sender needs the recipient's genuine encapsulation
-  key: an active attacker who substitutes their own can read the payload. The
-  protocol must bind the key to its owner, for example with a signature from
-  the recipient's account.
-- **Origin and integrity.** The sender's ML-DSA signature, made under the
-  payload context, shows that the payload's bytes are intact and were signed
-  with the sending account's signing key, provided the verifier already trusts
-  that account's verifying key.
+Anyone with the recipient’s encapsulation key can create a new exchange.
+First authenticate that key and bind it to the intended recipient. A valid
+AES-GCM tag authenticates the ciphertext and associated data under a key
+and nonce. A recorded message can verify again. Sender identity and
+[freshness](https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-38d.pdf#page=38)
+need separate checks.
+
+The following example of an ordered channel uses ML-DSA-65, ML-KEM-768
+and AES-256-GCM. Version 1 fixes this suite. Each record arrives as one
+bounded message. Integers are unsigned and big-endian.
+
+| Field in wire order | Bytes | Meaning |
+| --- | ---: | --- |
+| Header | 25 | Version (1), sender signing-key ID (8), recipient encapsulation-key ID (8), sequence number (8) |
+| KEM ciphertext | 1,088 | Fresh encapsulation for this message |
+| Nonce | 12 | AES-GCM IV |
+| Encrypted payload | Variable | All remaining bytes before the fixed tag and signature |
+| Tag | 16 | AES-GCM authentication tag with the exact header as associated data |
+| Signature | 3,309 | ML-DSA over every preceding byte in wire order under `ciphermentis/payload/v1` |
+
+The receiver uses the expected sender’s registered verifying key and the
+payload context. It verifies the signature, checks the header against the
+expected channel, and rejects old or duplicate sequence numbers. It
+reconstructs the KEM ciphertext, nonce and tag from bytes and decapsulates
+locally. A correctly sized KEM ciphertext that fails the re-encryption
+check yields a fallback secret through implicit rejection. Only a successful
+GCM tag check permits delivery. Failed checks leave replay state unchanged.
+
+Start the sequence at 1. Persist a high-water mark per ordered pair of key
+IDs, initially 0. Atomically check and advance it before releasing plaintext.
+This policy discards out-of-order messages. Coordinate writers, survive
+restarts, and rotate to fresh key IDs before exhaustion. Never reset the
+counter for a reused key pair. Applications must provide durable storage
+and concurrency control.
+
+Never reuse a nonce for encryption under one AES-GCM key, even after a
+restart. The crate does not track nonce use. With random nonces from
+`Nonce::generate`, [SP 800-38D §8.3](https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-38d.pdf)
+limits total invocations across all devices sharing a key to 2³².
 
 ### Scope
 
-The crates are the primitives and nothing around them:
+The four libraries provide cryptographic primitives. The example protocol
+is illustrative and has not been independently reviewed.
 
-- No key-derivation function: the ML-KEM shared secret is returned as 32
-  bytes, which can key AES-256-GCM directly (FIPS 203 §3.3). Keys derived
-  from it must come from an approved key-derivation function (SP 800-108 or
-  SP 800-56C), which the caller supplies.
+- The example uses one fresh 32-byte ML-KEM secret directly as one AES-256
+  key ([FIPS 203 §3.3](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.203.pdf#page=25)).
+  ML-KEM-768 remains category 3. For shorter keys, additional keys or context
+  binding, follow the relevant protocol and
+  [SP 800-227 §4.3](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-227.pdf#page=27).
+  These crates provide no key-derivation function.
 - AES-GCM with 96-bit nonces and 128-bit tags only; SP 800-38D's other IV
   lengths, its shorter tags and the other AES modes are not implemented.
 - Raw FIPS encodings only; no PEM, DER or X.509.
@@ -157,53 +220,103 @@ The crates are the primitives and nothing around them:
   variants, are not implemented, nor are the SP 800-230 SLH-DSA parameter sets
   for limited signature counts.
 
-## Example
+## Building
 
-```rust
-use cm_aesgcm::aes_256_gcm;
-use cm_mldsa::ml_dsa_65;
-use cm_mlkem::ml_kem_768;
+Build all four libraries with Rust 1.85 or newer (edition 2024).
 
-const AUTH: &[u8] = b"ciphermentis/auth";
-const PAYLOAD: &[u8] = b"ciphermentis/payload";
-
-fn example(
-    dsa_rng: &mut impl cm_mldsa::CryptoRng,
-    kem_rng: &mut impl cm_mlkem::CryptoRng,
-    aes_rng: &mut impl cm_aesgcm::CryptoRng,
-    challenge: &[u8],
-) {
-    // Authentication: proof of possession of the signing key
-    let (verifying_key, signing_key) = ml_dsa_65::generate(dsa_rng).unwrap();
-    let proof = signing_key.sign(dsa_rng, challenge, AUTH).unwrap();
-    assert!(verifying_key.verify(challenge, AUTH, &proof).is_ok());
-    // The proof does not verify as a payload signature
-    assert!(verifying_key.verify(challenge, PAYLOAD, &proof).is_err());
-
-    // Payload: only the ciphertext is sent; both sides end up with the same
-    // 32-byte shared secret
-    let (encapsulation_key, decapsulation_key) = ml_kem_768::generate(kem_rng).unwrap();
-    let (ciphertext, sender_secret) = encapsulation_key.encapsulate(kem_rng).unwrap();
-    let recipient_secret = decapsulation_key.decapsulate(&ciphertext);
-    assert_eq!(sender_secret, recipient_secret);
-
-    // The shared secret keys AES-256-GCM, which encrypts the payload and
-    // authenticates it together with a header sent in the clear
-    let sender_key = aes_256_gcm::Key::from_bytes(sender_secret.as_bytes()).unwrap();
-    let nonce = aes_256_gcm::Nonce::generate(aes_rng).unwrap();
-    let mut payload = *b"payload";
-    let tag = sender_key.encrypt(&nonce, b"header", &mut payload).unwrap();
-
-    // The recipient sees the payload only if nonce, header and tag all match
-    let recipient_key = aes_256_gcm::Key::from_bytes(recipient_secret.as_bytes()).unwrap();
-    recipient_key.decrypt(&nonce, b"header", &mut payload, &tag).unwrap();
-    assert_eq!(&payload, b"payload");
-}
+```sh
+cargo build --workspace --release --locked --offline
 ```
 
-The crates are not published on crates.io yet; depend on them by path or git.
+The crates are not published on crates.io yet. Depend on them by path or git.
+
+### Local example
+
+The [example application](examples/local) combines the four libraries on
+macOS and Linux using the system random device and disposable keys. It
+uses a separate Cargo workspace so the libraries have no dependencies.
+Run these commands from the repository root.
+
+```sh
+cargo run --manifest-path examples/local/Cargo.toml --release --frozen
+cargo test --manifest-path examples/local/Cargo.toml --release --frozen
+sh scripts/check-dependencies.sh
+sh scripts/check-parameters.sh
+```
+
+The first script checks all target configurations, including optional,
+test and build dependencies. The second compares implementations across
+parameter sets, allowing for different documentation, names and sizes.
 
 ## Verification
+
+The [CI workflow](.github/workflows/ci.yml) runs on pull requests, pushes
+to `main`, version tags beginning with `v` and manual dispatches. It has
+read-only repository access and no publishing step.
+
+The [nightly workflow](.github/workflows/nightly.yml) requests a run at
+02:17 Manila time (18:17 UTC) on the default branch. It runs the library
+suite once and repeats the [application scenarios](examples/local/README.md#workflow-tests)
+ten times with fresh keys. Both workflows report failures without editing
+or publishing the source. To reproduce the nightly run on Linux or macOS,
+use `sh scripts/test-scenarios.sh 10`. Omit the number for one round.
+
+### Nightly checks on macOS
+
+The [local scheduler](scripts/nightly-macos.sh) runs the same checks at
+02:17 in the Mac's local time zone while the user is logged in. It uses
+the current checkout, including uncommitted code. Use a trusted checkout
+and uninstall the job before moving the directory or switching to untrusted
+code. Installation is per user. Run the following from the repository root.
+
+| Action | Command |
+| --- | --- |
+| Install the schedule | `sh scripts/nightly-macos.sh install` |
+| View state and latest output | `sh scripts/nightly-macos.sh status` |
+| Stop and remove the schedule | `sh scripts/nightly-macos.sh uninstall` |
+
+The job uses the installed stable Rust toolchain and writes build files
+under `target/nightly`. Check `~/Library/Logs/com.ciphermentis.core.tests/`
+for `latest.log`, the most recent failed run in `last-failure.log` if any,
+and launch errors. Uninstalling preserves those logs. A failure stops the
+test run for inspection. Reproduce it with the named test before making
+a correction and rerun the full suite after the change.
+
+### Continuous integration coverage
+
+| Check | Coverage |
+| --- | --- |
+| Release tests | Stable Rust on Linux and macOS (x86-64 and ARM64), and Windows (x86-64 and i686 MSVC) |
+| Local application | Kernel randomness, login, recovery, manifest signatures, ordered records and simultaneous requests on macOS and Linux |
+| Compatibility | Rust 1.85.0 release tests and stable Rust debug tests on Linux x86-64 |
+| WebAssembly runtime | Library unit tests on 32-bit `wasm32-wasip1` using Node.js |
+| Cross-builds only | `wasm32v1-none`, `x86_64-pc-windows-gnu`, `thumbv7em-none-eabi` |
+| Source checks | Formatting, Clippy, private and public rustdoc, fixture hashes and shared source consistency |
+| Distribution | Build and test unpacked archives, check size and bundled notices, and log SHA-256 checksums |
+
+Run the main checks locally with stable Rust, Clippy and rustfmt installed.
+
+```sh
+cargo fmt --all -- --check
+rustfmt --edition 2024 --check crates/*/tests/common/vectors.rs crates/*/src/checked.rs crates/*/src/seed.rs
+cargo clippy --workspace --all-targets --locked --offline -- -D warnings
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items --locked --offline
+cargo test --workspace --locked --offline
+cargo test --workspace --release --locked --offline
+```
+
+To repeat the WASI check on macOS or Linux, use the `wasm32-wasip1` Rust
+target and Node.js 22 or newer. The [test runner](scripts/run-wasi-test.cjs)
+uses built-in modules only. Cargo starts it in each crate's directory.
+
+```sh
+CARGO_TARGET_WASM32_WASIP1_RUNNER="node ../../scripts/run-wasi-test.cjs" \
+    cargo test --workspace --lib --target wasm32-wasip1 --release --frozen
+```
+
+Replace `--lib` with `--tests` to include the integration and vector tests.
+WASI aborts on panic. The success and error paths run on both targets.
+Tests that intentionally panic run only on builds with panic unwinding.
 
 `cargo test --workspace` runs:
 
@@ -225,10 +338,17 @@ The crates are not published on crates.io yet; depend on them by path or git.
 - Behavior tests: rejection of wrong lengths, bad keys, modified signatures
   and long contexts, failure of the random-bit generator, the signing
   attempt limit, and AES-GCM leaving the payload unchanged when its tag does
-  not match.
+  not match. The AES-GCM tests also check counter carries against Apple
+  CryptoKit reference tags at 4,064, 4,065, 1,048,544 and 1,048,545 bytes.
 
-The test data, its sources and its SHA-256 hashes are listed in each crate's
-`tests/data/README.md`. In addition, 3,000 random cases (keys from seeds, both
+The test data, sources and SHA-256 hashes are listed in each crate’s
+`tests/data/README.md`. Run the full suite from the repository with
+`cargo test --workspace --release --locked --offline`. Package archives
+include the public API tests, unit tests and smaller fixtures. The large
+AES-GCM and signature vector suites run only from the repository.
+
+The following historical comparisons were run separately from Cargo.
+In addition to the committed fixtures, 3,000 random cases (keys from seeds, both
 signing modes, encapsulation, implicit rejection) were compared byte for byte
 with OpenSSL 3.5.9, and 4.0.3 for empty messages: all 16,500 comparisons
 matched. After the signing-attempt limit was added, 1,200 further random
@@ -243,13 +363,26 @@ altered ciphertexts, associated data and tags) matched OpenSSL 4.0.3 in all
 
 ### Secrets on the stack
 
-The operations in the table overwrite a fixed-size stack region before
-returning or when a panic unwinds through them. Clearing their former work
+The crates guard the temporary random bytes used for key generation,
+encapsulation and randomized signing. They wipe these buffers on success,
+error and panic unwinding. Unit tests check the borrowed buffers after
+each exit path. A process abort skips destructors. ML-DSA packs coefficients
+directly and drops the decoded signing key before the signing loop.
+
+After length checks on key inputs, the operations below overwrite a fixed
+stack region on return or unwind. Clearing their former work
 buffers this way is best effort. It relies on the compiler placing the zeroing
 over the operation's stack frames, which Rust does not guarantee; it was
 checked on arm64 and x86-64 with rustc 1.98, by filling the stack with a
 marker byte, running each operation and reading the stack back. It does not
 clear CPU registers, or copies of a value the caller moves in its own frames.
+
+Checked signing performs signing and verification in sequence and keeps a
+signature live across verification. Checked ML-KEM recovery of an expanded
+key performs import, encapsulation and decapsulation
+in sequence. The historical measurements predate that wrapper, the WOTS+
+scratch-buffer change, the random-byte guards and the ML-DSA packing changes.
+Measure the complete call path for your target and build settings.
 
 The zeroed region has a fixed size, the same in every build, so each operation
 needs that much stack on top of its caller's frames. (Unoptimized builds use
@@ -259,11 +392,18 @@ on and off separately, so neither can pick the size.)
 | Operation | Stack zeroed |
 |-----------|-------------:|
 | ML-DSA signing | 336 KiB |
-| ML-DSA key generation, signing-key import and `verifying_key` | 288 KiB |
+| ML-DSA key generation, seed operations, signing-key import and `verifying_key` | 288 KiB |
 | ML-DSA verification | 240 KiB |
-| ML-KEM key generation, encapsulation, decapsulation and decapsulation-key import | 80 KiB |
+| ML-KEM key generation, seed operations, encapsulation, decapsulation and decapsulation-key import | 80 KiB |
 | SLH-DSA key generation, signing-key import, signing and verification | 48 KiB |
 | AES-GCM key generation, key import, encryption and decryption | 48 KiB |
+
+ML-DSA exports `KEY_STACK_WIPE_KIB`, `SIGN_STACK_WIPE_KIB` and
+`VERIFY_STACK_WIPE_KIB`. The other libraries export `STACK_WIPE_KIB`.
+These values describe the wipe region only. Before deploying on a
+constrained device, measure the full call chain on that device and allow
+space for interrupts and other callers. A successful `no_std` cross-build
+does not establish that the application fits in the available stack.
 
 On arm64, a new thread needed a 336 KiB stack (352 KiB in a debug build) for
 ML-DSA signing, and 80 KiB (up to 96 KiB) for ML-KEM. SLH-DSA's operations
@@ -273,11 +413,21 @@ operations needed 48 KiB.
 
 ## Status
 
-Version 0.1.0, unreleased. The code has not yet been reviewed by an
-independent cryptographer, and the timing behavior of the compiled code has
-not been measured. Do not rely on it in production until it has. Deployment
-assurance also depends on the target build, the caller's random-bit generator
-and the surrounding protocol.
+Version 0.1.0, unreleased. All four crates are experimental.
+
+### Production readiness
+
+Do not use these crates to protect production data. The test suite checks
+functional behavior. The following reviews are still pending.
+
+| Decision | Evidence still needed |
+| --- | --- |
+| Independent review | An independent cryptographer's assessment of the release commit, scope, findings and verification of fixes. The earlier self-review does not qualify. |
+| Target-specific assurance | Independent sign-off covering side-channel behavior and secret handling for each intended CPU, compiler and release configuration. The earlier limited timing checks are insufficient. |
+| Deployment | Runtime results on the actual targets, stack budgets and a review of the application's random generator, key storage, nonce allocation, replay protection and recovery process. |
+| Regulated use | If FIPS validation is required, confirm a [NIST validation certificate](https://csrc.nist.gov/projects/cryptographic-module-validation-program/validated-modules) covering the module and configuration. This project claims no certificate. |
+
+### Research
 
 Background on each algorithm, its known attacks and the standard's errata is
 in the research reports
@@ -286,7 +436,9 @@ in the research reports
 [`slh-dsa-research.md`](crates/cm-slhdsa/docs/slh-dsa-research.md) and
 [`aes-gcm-research.md`](crates/cm-aesgcm/docs/aes-gcm-research.md).
 
-Building needs Rust 1.85 or newer (edition 2024).
+The linked Markdown files are the maintained editions. PDF and DOCX
+exports are dated snapshots. The SLH-DSA exports are abridged and include
+test counts for that snapshot. Use the repository tests for current counts.
 
 ## License
 

@@ -111,8 +111,8 @@ fn xtime(b: u8) -> u8 {
 }
 
 /// MIXCOLUMNS() (§5.1.3): each column times {03}x³ + {01}x² + {01}x + {02}.
-/// Row r of a column becomes {02}·s[r] ⊕ {03}·s[r+1] ⊕ s[r+2] ⊕ s[r+3],
-/// which is s[r] ⊕ (the XOR of all four) ⊕ {02}·(s[r] ⊕ s[r+1]).
+/// Row r of a column becomes {02}·`s[r]` ⊕ {03}·`s[r+1]` ⊕ `s[r+2]` ⊕ `s[r+3]`,
+/// which is `s[r]` ⊕ (the XOR of all four) ⊕ {02}·(`s[r]` ⊕ `s[r+1]`).
 fn mix_columns(state: &mut [u8; 16]) {
     for c in 0..4 {
         let column = [

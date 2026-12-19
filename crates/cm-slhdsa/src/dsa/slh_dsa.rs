@@ -9,7 +9,7 @@ use crate::dsa::hashes::{Hashes, h_msg, prf_msg};
 use crate::dsa::params::{Family, MAX_M, MAX_N, Params};
 use crate::dsa::{fors, hypertree, xmss};
 use crate::secret::constant_time;
-use crate::secret::wipe::wipe_bytes;
+use crate::secret::wipe::WipeOnDrop;
 
 /// Stack wiped after each public operation, in KiB. Measured with rustc 1.98
 /// on arm64: the operations themselves use at most 7 KiB (14 KiB unoptimized,
@@ -58,21 +58,18 @@ pub fn generate(
 ) -> Result<(), Error> {
     let n = p.n;
     let mut seeds = [0u8; 3 * MAX_N];
-    let (sk_seed, rest) = seeds.split_at_mut(n);
+    let seeds = WipeOnDrop(&mut seeds);
+    let (sk_seed, rest) = seeds.0.split_at_mut(n);
     let (sk_prf, rest) = rest.split_at_mut(n);
     let pk_seed = &mut rest[..n];
-    let have_randomness = rng.try_fill_bytes(sk_seed).is_ok()
-        && rng.try_fill_bytes(sk_prf).is_ok()
-        && rng.try_fill_bytes(pk_seed).is_ok();
-    if have_randomness {
-        generate_from_seeds(p, sk_seed, sk_prf, pk_seed, pk, sk);
-    }
-    wipe_bytes(&mut seeds);
-    if have_randomness {
-        Ok(())
-    } else {
-        Err(Error::RandomGeneration)
-    }
+    rng.try_fill_bytes(sk_seed)
+        .map_err(|_| Error::RandomGeneration)?;
+    rng.try_fill_bytes(sk_prf)
+        .map_err(|_| Error::RandomGeneration)?;
+    rng.try_fill_bytes(pk_seed)
+        .map_err(|_| Error::RandomGeneration)?;
+    generate_from_seeds(p, sk_seed, sk_prf, pk_seed, pk, sk);
+    Ok(())
 }
 
 /// The regeneration check of FIPS 205 §3.1: the key is 4n bytes, and PK.root,
@@ -124,14 +121,11 @@ pub fn sign(
     let prefix = pure_prefix(p, message.len(), context.len(), PRF_MSG_SHA256_PREFIX_LEN)?;
     let n = p.n;
     let mut addrnd = [0u8; MAX_N];
-    let result = if rng.try_fill_bytes(&mut addrnd[..n]).is_ok() {
-        sign_internal(p, sk, &[&prefix, context, message], &addrnd[..n], sig);
-        Ok(())
-    } else {
-        Err(Error::RandomGeneration)
-    };
-    wipe_bytes(&mut addrnd);
-    result
+    let addrnd = WipeOnDrop(&mut addrnd);
+    rng.try_fill_bytes(&mut addrnd.0[..n])
+        .map_err(|_| Error::RandomGeneration)?;
+    sign_internal(p, sk, &[&prefix, context, message], &addrnd.0[..n], sig);
+    Ok(())
 }
 
 /// Algorithm 22, slh_sign, deterministic: opt_rand is PK.seed (§9.2).

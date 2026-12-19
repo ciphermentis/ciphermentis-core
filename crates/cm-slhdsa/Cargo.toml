@@ -5,6 +5,9 @@ description = "SLH-DSA (FIPS 205) stateless hash-based digital signatures with n
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+include.workspace = true
+readme = "README.md"
 keywords = ["slh-dsa", "signature", "post-quantum", "fips-205", "no-std"]
 categories = ["cryptography", "no-std"]
 

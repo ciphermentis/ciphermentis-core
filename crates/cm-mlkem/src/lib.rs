@@ -1,5 +1,9 @@
 //! ML-KEM (FIPS 203) post-quantum key encapsulation, with no dependencies.
 //!
+//! **Experimental.** This implementation has not undergone independent
+//! cryptographic review or target-specific timing validation. Do not use it
+//! to protect production data.
+//!
 //! Pick a parameter set: [`ml_kem_512`], [`ml_kem_768`] (recommended) or
 //! [`ml_kem_1024`]. Supply a [`CryptoRng`] backed by a secure random generator.
 //! This example runs both sides of the exchange locally.
@@ -54,6 +58,10 @@ pub mod ml_kem_768;
 pub use common::error::Error;
 pub use common::rng::{CryptoRng, RngError};
 pub use common::shared_secret::SharedSecret;
+
+/// Stack region overwritten in KiB by operations that wipe temporary storage.
+/// Budget additional space for the caller, result and other live stack frames.
+pub const STACK_WIPE_KIB: usize = kem::ml_kem::STACK_KIB;
 
 // Tests can use std
 #[cfg(test)]

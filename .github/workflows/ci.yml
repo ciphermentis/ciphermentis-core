@@ -1,0 +1,147 @@
+name: Rust CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Test / ${{ matrix.os }} / Rust ${{ matrix.rust }} / ${{ matrix.profile }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025]
+        rust: [stable]
+        profile: [release]
+        include:
+          - os: ubuntu-24.04
+            rust: '1.85.0'
+            profile: release
+          - os: ubuntu-24.04
+            rust: stable
+            profile: dev
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      RUSTUP_TOOLCHAIN: ${{ matrix.rust }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install ${{ matrix.rust }} --profile minimal --no-self-update
+      - run: rustc -vV
+      - run: cargo test --workspace --locked --offline --profile ${{ matrix.profile }}
+      - name: Test the local application with the system random device
+        if: runner.os == 'macOS' || runner.os == 'Linux'
+        run: cargo test --manifest-path examples/local/Cargo.toml --frozen --profile ${{ matrix.profile }}
+      - name: Run 32-bit tests on Windows
+        if: runner.os == 'Windows'
+        run: |
+          rustup target add i686-pc-windows-msvc
+          cargo test --workspace --release --frozen --target i686-pc-windows-msvc
+
+  quality:
+    name: Source, fixtures and cross-builds
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      RUSTUP_TOOLCHAIN: stable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust tools and cross-compilation targets
+        run: >-
+          rustup toolchain install stable --profile minimal --no-self-update
+          --component clippy,rustfmt
+          --target wasm32-wasip1,wasm32v1-none,x86_64-pc-windows-gnu,thumbv7em-none-eabi
+      - name: Check the dependency trees
+        run: sh scripts/check-dependencies.sh
+      - name: Check shared implementations
+        run: |
+          sh scripts/check-parameters.sh
+          cmp crates/cm-mldsa/src/sha3/keccak.rs crates/cm-mlkem/src/sha3/keccak.rs
+          cmp crates/cm-mldsa/src/sha3/keccak.rs crates/cm-slhdsa/src/sha3/keccak.rs
+          cmp crates/cm-mldsa/src/secret/constant_time.rs crates/cm-aesgcm/src/secret/constant_time.rs
+          cmp crates/cm-mldsa/src/secret/constant_time.rs crates/cm-slhdsa/src/secret/constant_time.rs
+      - name: Verify all test fixtures against their SHA-256 manifests
+        shell: python3 {0}
+        run: |
+          import hashlib, re
+          from pathlib import Path
+
+          for crate in sorted(Path("crates").glob("cm-*")):
+              data = crate / "tests/data"
+              manifest = (data / "README.md").read_text(encoding="utf-8")
+              entries = re.findall(r"^\| `([^`]+)`.*\| `([0-9a-f]{64})` \|$", manifest, re.M)
+              files = sorted(f.name for f in data.iterdir() if f.suffix in {".json", ".rsp"})
+              if not files or files != sorted(name for name, _ in entries):
+                  raise SystemExit(f"Fixture list mismatch in {data}")
+              for name, expected in entries:
+                  path = data / name
+                  if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+                      raise SystemExit(f"SHA-256 mismatch for {path}")
+              print(f"{crate}: verified {len(files)} fixtures")
+      - run: cargo fmt --all -- --check
+      - run: cargo fmt --manifest-path examples/local/Cargo.toml -- --check
+      # include! files are outside rustfmt's module walk.
+      - run: rustfmt --edition 2024 --check crates/*/tests/common/vectors.rs crates/*/src/checked.rs crates/*/src/seed.rs
+      - run: cargo clippy --workspace --all-targets --locked --offline -- -D warnings
+      - run: cargo clippy --manifest-path examples/local/Cargo.toml --all-targets --frozen -- -D warnings
+      - run: cargo doc --workspace --no-deps --document-private-items --locked --offline
+        env:
+          RUSTDOCFLAGS: -D warnings
+      - name: Build libraries for WebAssembly, Windows GNU and bare-metal Arm
+        run: >-
+          cargo build --workspace --lib --release --locked --offline
+          --target wasm32-wasip1 --target wasm32v1-none --target x86_64-pc-windows-gnu
+          --target thumbv7em-none-eabi
+      - name: Run 32-bit WASI unit tests with the runner's built-in Node.js runtime
+        env:
+          CARGO_TARGET_WASM32_WASIP1_RUNNER: node ../../scripts/run-wasi-test.cjs
+        run: cargo test --workspace --lib --target wasm32-wasip1 --release --frozen
+
+  packages:
+    name: Test release archives
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      RUSTUP_TOOLCHAIN: stable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+      - run: cargo package --workspace --locked --offline
+      - name: Check archive sizes, notices and tests in each unpacked crate
+        shell: bash
+        run: |
+          for crate in crates/cm-*; do
+            archives=(target/package/"${crate##*/}"-*.crate)
+            test "${#archives[@]}" -eq 1
+            archive="${archives[0]}"
+            package="${archive%.crate}"
+            test "$(wc -c < "$archive")" -le 10000000
+            for file in LICENSE-APACHE LICENSE-MIT NOTICE; do
+              # Checkouts without symlink support would package the link text.
+              if [[ ! -f "$crate/$file" || -L "$crate/$file" ]]; then
+                echo "Expected a regular file at $crate/$file" >&2
+                exit 1
+              fi
+              cmp "$file" "$crate/$file"
+              cmp "$file" "$package/$file"
+            done
+            cmp "$crate/README.md" "$package/README.md"
+            cargo test --manifest-path "$package/Cargo.toml" --release --locked --offline
+            sha256sum "$archive"
+          done

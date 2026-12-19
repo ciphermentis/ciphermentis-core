@@ -1,5 +1,8 @@
 # Test data
 
+This manifest describes the full repository. The package omits the large
+vector suites and their input files.
+
 NIST's own test files, unmodified, plus one file of signatures made with
 OpenSSL for a case NIST's files don't cover. The Rust tests read them
 directly; there is no conversion step. The JSON files are read at run time
@@ -8,11 +11,11 @@ rather than built into the test binaries, because
 
 | File | Used by | SHA-256 |
 |------|---------|---------|
-| `ML-DSA-keyGen-FIPS204.json` | `tests/ml_dsa_*.rs` | `d4f2771fcb883f8cb77503b6e10416b0e2d4f7c20f5cd4998fa387a3b8ac9c8c` |
-| `ML-DSA-sigGen-FIPS204.json` | `tests/ml_dsa_*.rs`, `tests/unit/acvp.rs` | `ba88872cab864233a00a440bd8702fc6592ab28c46f556d608c82e36a6b0d3b6` |
-| `ML-DSA-sigGen-FIPS204-tr1.json` | `tests/ml_dsa_*.rs`, `tests/unit/acvp.rs` | `b2dc5c6a0659c5550385be95a711fbf324e42707dfc9dd7e048c0c322ad5421e` |
-| `ML-DSA-sigVer-FIPS204.json` | `tests/ml_dsa_*.rs`, `tests/unit/acvp.rs` | `4854f7925098fab1a5d934ad9d18c7173588257fded326749977630d5fe9173a` |
-| `ML-DSA-empty-message.json` (OpenSSL) | `tests/ml_dsa_*.rs` | `c0d4dafc450411f4f4ff31ec5a25fe1592df87e3263c30cc10b773d1fe6abf4a` |
+| `ML-DSA-keyGen-FIPS204.json` | `tests/vectors.rs` | `d4f2771fcb883f8cb77503b6e10416b0e2d4f7c20f5cd4998fa387a3b8ac9c8c` |
+| `ML-DSA-sigGen-FIPS204.json` | `tests/vectors.rs`, `tests/internal_vectors.rs` | `ba88872cab864233a00a440bd8702fc6592ab28c46f556d608c82e36a6b0d3b6` |
+| `ML-DSA-sigGen-FIPS204-tr1.json` | `tests/vectors.rs`, `tests/internal_vectors.rs` | `b2dc5c6a0659c5550385be95a711fbf324e42707dfc9dd7e048c0c322ad5421e` |
+| `ML-DSA-sigVer-FIPS204.json` | `tests/vectors.rs`, `tests/internal_vectors.rs` | `4854f7925098fab1a5d934ad9d18c7173588257fded326749977630d5fe9173a` |
+| `ML-DSA-empty-message.json` (OpenSSL) | `tests/vectors.rs` | `c0d4dafc450411f4f4ff31ec5a25fe1592df87e3263c30cc10b773d1fe6abf4a` |
 | `SHAKE128ShortMsg.rsp` | `tests/unit/sha3.rs` | `c7384e3f84247d90e6b0af9ac618a968bb65f5dcbe9c2ee7e8a66475c551764b` |
 | `SHAKE256ShortMsg.rsp` | `tests/unit/sha3.rs` | `a21dd9180a0f0139fa8d4056919f8194ddaca2f36dc5aafa70723682099d64f5` |
 | `SHAKE128VariableOut.rsp` | `tests/unit/sha3.rs` | `56ac04dd47c8063bdd08fd7744aef55c22c22946d722012460703bcae0b2583f` |
@@ -40,9 +43,9 @@ Per parameter set:
 |-------|---------:|-----------------:|---------------------:|---------:|
 | Key generation (ξ in; pk and sk out) | 25 | | | |
 | Pure ML-DSA, public API: deterministic and hedged signing | | 30 | 60 | |
-| Internal interface (M′ or μ given directly), in `tests/unit/acvp.rs` | | 60 | 120 | |
+| Internal interface (M′ or μ given directly), in `tests/internal_vectors.rs` | | 60 | 120 | |
 | Pure ML-DSA, public API: verification | | | | 15 |
-| Internal interface verification, in `tests/unit/acvp.rs` | | | | 30 |
+| Internal interface verification, in `tests/internal_vectors.rs` | | | | 30 |
 | HashML-DSA: **skipped**, not implemented | | 30 | 60 | 15 |
 
 Each verification group holds valid signatures plus NIST's "modified message"

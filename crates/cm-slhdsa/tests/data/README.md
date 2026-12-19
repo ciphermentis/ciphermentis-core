@@ -1,5 +1,8 @@
 # Test data
 
+This manifest describes the full repository. The package omits the large
+vector suites and their input files.
+
 NIST's own test files, unmodified. The Rust tests read them directly; there is
 no conversion step. The JSON files are read at run time rather than built into
 the test binaries, because `SLH-DSA-sigGen-FIPS205.json` alone is 38 MB; each
@@ -7,10 +10,10 @@ test binary parses each file once.
 
 | File | Used by | SHA-256 |
 |------|---------|---------|
-| `SLH-DSA-keyGen-FIPS205.json` | `tests/slh_dsa_*.rs` | `37e3005b8c9592ea602157e46eb7d9cd17d95455b9c5fc0c1a1a4726609c8592` |
-| `SLH-DSA-keyGen-FIPS205-tr1.json` | `tests/slh_dsa_*.rs` | `cac3e8dd3df55a47d6c3cf42cb350e0832ce20f4bb7494849bfcc37ac56c6481` |
-| `SLH-DSA-sigGen-FIPS205.json` | `tests/slh_dsa_*.rs`, `tests/unit/acvp.rs` | `88ebee9d9aa95a38cd4ecf6c0bb63668782c3af9a931acbcd6364f86e6693347` |
-| `SLH-DSA-sigVer-FIPS205.json` | `tests/slh_dsa_*.rs`, `tests/unit/acvp.rs` | `fc63f0985992bad1e68d24a74b3eec2b82199b4a94b06ba7195b61c44ec092d0` |
+| `SLH-DSA-keyGen-FIPS205.json` | `tests/vectors.rs` | `37e3005b8c9592ea602157e46eb7d9cd17d95455b9c5fc0c1a1a4726609c8592` |
+| `SLH-DSA-keyGen-FIPS205-tr1.json` | `tests/vectors.rs` | `cac3e8dd3df55a47d6c3cf42cb350e0832ce20f4bb7494849bfcc37ac56c6481` |
+| `SLH-DSA-sigGen-FIPS205.json` | `tests/vectors.rs`, `tests/internal_vectors.rs` | `88ebee9d9aa95a38cd4ecf6c0bb63668782c3af9a931acbcd6364f86e6693347` |
+| `SLH-DSA-sigVer-FIPS205.json` | `tests/vectors.rs`, `tests/internal_vectors.rs` | `fc63f0985992bad1e68d24a74b3eec2b82199b4a94b06ba7195b61c44ec092d0` |
 | `SHA256ShortMsg.rsp` | `tests/unit/sha2.rs` | `75e1cb83994638481808e225b9eb0c1ebd0c232d952ac42b61abce6363be283c` |
 | `SHA256LongMsg.rsp` | `tests/unit/sha2.rs` | `6fac36f37360bcf74ffcf4465c18e30d6d5a04cc90885b901fc3130c16060974` |
 | `SHA512ShortMsg.rsp` | `tests/unit/sha2.rs` | `e53a36c03609e5a3e3cc4b6e117a499db7864c23ec825c6cec99503a45f40764` |
@@ -44,9 +47,9 @@ Per parameter set:
 |-------|---------:|-------------:|---------:|---------:|
 | Key generation (SK.seed, SK.prf, PK.seed in; PK and SK out) | 10 | 10 | | |
 | Pure SLH-DSA, public API: 7 deterministic and 7 hedged | | | 14 | |
-| Internal interface (M′ given directly), in `tests/unit/acvp.rs` | | | 14 | |
+| Internal interface (M′ given directly), in `tests/internal_vectors.rs` | | | 14 | |
 | Pure SLH-DSA, public API: verification | | | | 14 |
-| Internal interface verification, in `tests/unit/acvp.rs` | | | | 14 |
+| Internal interface verification, in `tests/internal_vectors.rs` | | | | 14 |
 | HashSLH-DSA: **skipped**, not implemented | | | 24 | 14 |
 
 Each verification group holds 2 valid signatures and 2 each of NIST's changed

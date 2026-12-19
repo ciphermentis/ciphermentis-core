@@ -4,7 +4,7 @@ use crate::dsa::address::{Adrs, WOTS_PK, WOTS_PRF};
 use crate::dsa::convert::base_2b;
 use crate::dsa::hashes::Hashes;
 use crate::dsa::params::{LEN2, LG_W, MAX_LEN, MAX_N, W};
-use crate::secret::wipe::wipe_bytes;
+use crate::secret::wipe::WipeOnDrop;
 
 /// Bytes that hold the shifted checksum, ⌈len2·lg w / 8⌉.
 const CHECKSUM_BYTES: usize = (LEN2 * LG_W as usize).div_ceil(8);
@@ -13,13 +13,13 @@ const CHECKSUM_BYTES: usize = (LEN2 * LG_W as usize).div_ceil(8);
 /// position `start` of the chain that `adrs` addresses.
 fn chain(hashes: &Hashes, x: &mut [u8], start: u32, steps: u32, adrs: &mut Adrs) {
     let n = hashes.p.n;
-    let mut next = [0u8; MAX_N];
+    let mut scratch = [0u8; MAX_N];
+    let next = WipeOnDrop(&mut scratch[..n]);
     for j in start..start + steps {
         adrs.set_hash_address(j);
-        hashes.f(adrs, x, &mut next[..n]);
-        x.copy_from_slice(&next[..n]);
+        hashes.f(adrs, x, next.0);
+        x.copy_from_slice(next.0);
     }
-    wipe_bytes(&mut next);
 }
 
 /// Algorithm 7, lines 1–7 (and Algorithm 8, lines 1–7): the len base-w
@@ -81,11 +81,14 @@ pub fn sign(hashes: &Hashes, m: &[u8], sk_seed: &[u8], adrs: &mut Adrs, sig: &mu
     digits(hashes, m, &mut msg);
     let mut sk_adrs = secret_address(adrs);
     for i in 0..len {
-        let node = &mut sig[i * n..(i + 1) * n];
+        // The caller owns the signature buffer. Only write completed elements.
+        let mut scratch = [0u8; MAX_N];
+        let node = WipeOnDrop(&mut scratch[..n]);
         sk_adrs.set_chain_address(i as u32);
-        hashes.prf(&sk_adrs, sk_seed, node);
+        hashes.prf(&sk_adrs, sk_seed, node.0);
         adrs.set_chain_address(i as u32);
-        chain(hashes, node, 0, msg[i], adrs);
+        chain(hashes, node.0, 0, msg[i], adrs);
+        sig[i * n..(i + 1) * n].copy_from_slice(node.0);
     }
 }
 

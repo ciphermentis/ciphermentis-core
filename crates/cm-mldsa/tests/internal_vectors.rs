@@ -1,13 +1,36 @@
 //! NIST's internal-interface vectors (M′ or μ given directly), which the public API does not reach.
 
+// Compile the private algorithms here so the repository can exercise
+// internal ACVP entry points without exporting them from the library.
+#[allow(dead_code)]
+#[path = "../src/common/mod.rs"]
+mod common;
+#[path = "common/data.rs"]
+mod data;
+#[allow(dead_code)]
+#[path = "../src/dsa/mod.rs"]
+mod dsa;
+#[allow(dead_code)]
+#[path = "common/json.rs"]
+mod json;
+#[allow(dead_code)]
+#[path = "../src/math/mod.rs"]
+mod math;
+#[allow(dead_code)]
+#[path = "../src/secret/mod.rs"]
+mod secret;
+#[allow(dead_code)]
+#[path = "../src/sha3/mod.rs"]
+mod sha3;
+
 use crate::dsa::ml_dsa::{
     MAX_SIGNING_ATTEMPTS, generate_from_seed, hash_public_key, sign_with_mu, signing_key_is_valid,
     verify_with_mu,
 };
 use crate::dsa::params::{ML_DSA_44, ML_DSA_65, ML_DSA_87, Params};
 use crate::sha3::sponge::Sponge;
-use crate::tests::json::Json;
-use crate::tests::{hex, read_test_file};
+use data::{hex, read_test_file};
+use json::Json;
 
 /// The parameter set with this name.
 fn params_for(name: &str) -> Params {

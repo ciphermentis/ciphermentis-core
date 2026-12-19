@@ -1,17 +1,20 @@
 # Test data
 
+This manifest describes the full repository. The package omits the large
+vector suites and their input files.
+
 NIST's own test files, unmodified. The Rust tests read them directly; there is
 no conversion step. The files are read at run time rather than built into the
 test binaries; each test binary parses each file it uses once.
 
 | File | Used by | SHA-256 |
 |------|---------|---------|
-| `gcmEncryptExtIV128.rsp` | `tests/aes_128_gcm.rs` | `30156236f768b0d81e58a3e5bd3bd79ce294cf9ef0ba0a84cf7b869c89ebd9fd` |
-| `gcmEncryptExtIV192.rsp` | `tests/aes_192_gcm.rs` | `86827942bf67d1c67f34532bd057adf0a41cd911396a36023d9033f89fc6f571` |
-| `gcmEncryptExtIV256.rsp` | `tests/aes_256_gcm.rs` | `4448b4998c3f58cd9f5542ddf7c573189a721ff3d3ac24cd5177bb4910a787f8` |
-| `gcmDecrypt128.rsp` | `tests/aes_128_gcm.rs` | `0d1f98d0c9e176ede1f3e85484dd13de92c3436ca97df378ec3481e04c19a732` |
-| `gcmDecrypt192.rsp` | `tests/aes_192_gcm.rs` | `ca65640844441d58828e29bff87b7ec4571ef6778f4c331fc06697264edb2ffd` |
-| `gcmDecrypt256.rsp` | `tests/aes_256_gcm.rs` | `ed318735a517d5a85c82d2846c23dcf56e57a352fb0f0a163d9e7617a7bd12ad` |
+| `gcmEncryptExtIV128.rsp` | `tests/vectors.rs` | `30156236f768b0d81e58a3e5bd3bd79ce294cf9ef0ba0a84cf7b869c89ebd9fd` |
+| `gcmEncryptExtIV192.rsp` | `tests/vectors.rs` | `86827942bf67d1c67f34532bd057adf0a41cd911396a36023d9033f89fc6f571` |
+| `gcmEncryptExtIV256.rsp` | `tests/vectors.rs` | `4448b4998c3f58cd9f5542ddf7c573189a721ff3d3ac24cd5177bb4910a787f8` |
+| `gcmDecrypt128.rsp` | `tests/vectors.rs` | `0d1f98d0c9e176ede1f3e85484dd13de92c3436ca97df378ec3481e04c19a732` |
+| `gcmDecrypt192.rsp` | `tests/vectors.rs` | `ca65640844441d58828e29bff87b7ec4571ef6778f4c331fc06697264edb2ffd` |
+| `gcmDecrypt256.rsp` | `tests/vectors.rs` | `ed318735a517d5a85c82d2846c23dcf56e57a352fb0f0a163d9e7617a7bd12ad` |
 | `ACVP-AES-ECB-1.0.json` | `tests/unit/aes.rs` | `a804bbe1b4efbb775ec5a365245739ffaedad50f43d91b07ede26733e0f3b256` |
 
 Check them with `shasum -a 256 tests/data/*.rsp tests/data/*.json`.

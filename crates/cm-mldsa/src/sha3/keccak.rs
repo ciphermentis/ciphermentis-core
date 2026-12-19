@@ -1,4 +1,4 @@
-//! The Keccak-f[1600] permutation inside SHA-3 (FIPS 202 §3).
+//! The `Keccak-f[1600]` permutation inside SHA-3 (FIPS 202 §3).
 
 use crate::secret::wipe::wipe_words;
 
