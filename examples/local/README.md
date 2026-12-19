@@ -43,7 +43,7 @@ application decisions that the four primitive libraries leave to the caller.
 | Login | Bind the attempt to the account, service, context and registered key. Reject expired challenges and consume a valid proof once across four concurrent requests. |
 | Backup and recovery | Wrap both private seeds under a separate AES key. Check the account and version, modified records and a wrong wrapping key. Use restored keys for an earlier ciphertext and a new signature. |
 | Release manifest | Require both ML-DSA and SLH-DSA signatures over identical bytes. Reject missing signatures and mixed releases. |
-| Ordered messages | Serialize the [README record](../../README.md#payload-management). Check the 4,450-byte overhead, payloads from empty to 1 MiB, malformed lengths, wrong keys, changed fields, failed authentication and retries. |
+| Ordered messages | Serialize the [ordered record format](../../docs/integration.md#payload-management). Check the 4,450-byte overhead, payloads from empty to 1 MiB, malformed lengths, wrong keys, changed fields, failed authentication and retries. |
 | Delivery state | Reject zero, duplicates and stale records, restore the sequence number from bytes, and exercise concurrent delivery and the last possible sequence number. |
 
 Run `sh scripts/test-scenarios.sh 10` from the repository root to run the
@@ -63,5 +63,5 @@ bytes. Test fixtures supply trusted registrations, a simulated clock and
 in-memory state. The 1 MiB cap is specific to the tests. Durable storage,
 crash recovery, multi-host coordination and network transport remain
 outside the example. The [repository
-guide](../../README.md#production-readiness) covers the review and
+guide](../../docs/testing.md#production-readiness) covers the review and
 deployment work still required.

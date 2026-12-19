@@ -101,11 +101,10 @@ impl Pair {
         let mut plain = record[BODY..].to_vec();
         key.decrypt(&nonce, &record[..HEADER], &mut plain, &tag)
             .map_err(|_| Reject::Authentication)?;
-        // A second receiver may have accepted the same record during decryption.
-        last.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |previous| {
-            (sequence > previous).then_some(sequence)
-        })
-        .map_err(|_| Reject::Replay)?;
+        // Another receiver may have accepted this or a newer record during decryption.
+        if sequence <= last.fetch_max(sequence, Ordering::SeqCst) {
+            return Err(Reject::Replay);
+        }
         Ok(plain)
     }
 }

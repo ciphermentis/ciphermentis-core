@@ -27,7 +27,7 @@ Never send real keys, credentials or customer data, even privately.
 
 ## Affected versions
 
-All four crates are [experimental](README.md#production-readiness).
+All four crates are [experimental](docs/testing.md#production-readiness).
 Reports about the current `main` branch are welcome. Once releases start,
 security fixes will target the latest 0.x minor line of each affected crate.
 Older versions have no guaranteed backports.
