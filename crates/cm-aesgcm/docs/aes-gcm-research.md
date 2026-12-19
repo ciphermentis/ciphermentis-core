@@ -110,7 +110,7 @@ RFC 5116 §5.1 lists a plaintext maximum of `2³⁶ − 31` bytes for its AES-GC
 
 The crate computes the AES S-box with a fixed circuit of logic gates and uses masks for GHASH multiplication. Its tag comparison processes all 16 bytes before deciding whether to decrypt. Decryption checks the tag first and preserves the input buffer on failure. The compiled code’s timing behavior has not been measured. The AES implementation is portable software and does not use hardware AES instructions.
 
-The `Tag` type carries `#[must_use]`. Discarding a successful `encrypt(...)?` result triggers Rust’s default lint. The caller must keep the tag and allocate a fresh nonce for each encryption under a key. The [payload example](../../../README.md#payload-management) checks sender identity and rejects repeated sequence numbers separately.
+The `Tag` type carries `#[must_use]`. Discarding a successful `encrypt(...)?` result triggers Rust’s default lint. The caller must keep the tag and allocate a fresh nonce for each encryption under a key. The [payload example](../../../docs/integration.md#payload-management) checks sender identity and rejects repeated sequence numbers separately.
 
 The crate’s Rust tests cover 2,250 NIST CAVP AES-GCM cases with 96-bit IVs and 128-bit tags across the three key sizes, including 577 changed inputs that decryption must reject. They also cover 2,138 NIST ACVP AES block-cipher cases and the FIPS 197 examples. The crate reproduces the three Example 4 tags above byte for byte. The crate’s changelog records a separate comparison with OpenSSL 4.0.3 in which all 900 random cases matched.
 
