@@ -32,8 +32,9 @@ manifest and encrypt a message using disposable keys.
 cargo run --manifest-path examples/local/Cargo.toml --release --frozen
 ```
 
-The crates are unreleased. Use a path or Git dependency and supply a
-secure random generator through each crate’s `CryptoRng` trait.
+All four crates are on [crates.io](https://crates.io). For example, run
+`cargo add cm-aesgcm` in your application to add AES-GCM. Supply a secure
+random generator through the crate’s `CryptoRng` trait.
 
 ## Guides
 
