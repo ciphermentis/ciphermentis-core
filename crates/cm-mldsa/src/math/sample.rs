@@ -1,7 +1,9 @@
 //! Turning seeds into polynomials (FIPS 204 §7.3).
 
+use core::hint::black_box;
+
 use crate::dsa::params::{MAX_K, MAX_L, Params};
-use crate::math::field::{self, Q};
+use crate::math::field::Q;
 use crate::math::pack::{bit_length, bit_unpack};
 use crate::math::poly::{Poly, ZERO};
 use crate::secret::wipe::wipe_bytes;
@@ -63,13 +65,16 @@ pub fn rej_ntt_poly(rho: &[u8], s: u8, r: u8) -> Poly {
 
 /// Algorithm 15: maps a half-byte to [−η, η], stored mod q. Only call with b < 15 (η = 2) or b < 9 (η = 4).
 pub fn coeff_from_half_byte(b: u32, eta: u32) -> u32 {
-    if eta == 2 {
-        // 2 − (b mod 5), with b mod 5 = b − 5·⌊b·205 / 1024⌋
-        let b_mod_5 = b - 5 * ((b * 205) >> 10);
-        field::sub(2, b_mod_5)
+    // For η = 2, b mod 5 = b − 5·⌊b·205 / 1024⌋
+    let b = if eta == 2 {
+        b - 5 * ((b * 205) >> 10)
     } else {
-        field::sub(4, b)
-    }
+        b
+    };
+    let t = eta.wrapping_sub(b);
+    // Add q if t is negative. Without black_box, x86-64 builds branch on the secret
+    let mask = black_box(0u32.wrapping_sub(t >> 31));
+    t.wrapping_add(Q & mask)
 }
 
 /// Algorithm 31: a polynomial with numbers in [−η, η], from a 64-byte seed and a counter.

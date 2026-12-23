@@ -3,7 +3,7 @@
 Notable changes to `cm-slhdsa`. The crate follows semantic versioning; while it
 is 0.x, a minor-version bump marks a breaking change.
 
-## 0.1.0 — unreleased
+## 0.1.0 — 2026-12-19
 
 - Added optional verification before returning a signature in both modes.
 - Exposed stack wipe sizes in KiB for application stack planning.

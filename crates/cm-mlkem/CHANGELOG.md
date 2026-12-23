@@ -3,7 +3,21 @@
 Notable changes to `cm-mlkem`. The crate follows semantic versioning; while it
 is 0.x, a minor-version bump marks a breaking change.
 
-## 0.1.0 — unreleased
+## 0.1.1 — 2026-12-23
+
+- `Seed::generate`, `from_bytes`, `expand` and `expand_checked` no longer leave
+  secrets in their own stack frames, which the stack zeroing missed. In 0.1.0,
+  `expand` and `expand_checked` left the private key there in every build
+  checked except those with fat LTO. `Seed::generate` left the seed there in
+  size-optimized and unoptimized builds, and `from_bytes` in unoptimized ones.
+- As with `generate`, the function that receives an expanded key can still
+  leave a copy in its own stack frame.
+- Keys, ciphertexts and the API are unchanged. Keys and seeds from 0.1.0 still
+  work.
+- The fix was checked on arm64 and x86-64 by reading the stack back after each
+  operation in 14 builds.
+
+## 0.1.0 — 2026-12-19
 
 - Added compact private seeds with generation, import, expansion and
   checked recovery against a registered public key.

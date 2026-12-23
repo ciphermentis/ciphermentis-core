@@ -3,7 +3,7 @@
 Notable changes to `cm-aesgcm`. The crate follows semantic versioning; while it
 is 0.x, a minor-version bump marks a breaking change.
 
-## 0.1.0 — unreleased
+## 0.1.0 — 2026-12-19
 
 - Exposed stack wipe sizes in KiB for application stack planning.
 - A drop guard clears the temporary key bytes during generation, including
