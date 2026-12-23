@@ -15,6 +15,7 @@ impl Seed {
     /// # Errors
     ///
     /// Returns [`Error::RandomGeneration`] if the generator fails.
+    #[inline(always)]
     pub fn generate(rng: &mut impl CryptoRng) -> Result<Self, Error> {
         with_stack_wiped::<STACK_KIB, _>(|| {
             let mut seed = Self([[0; 32]; 2]);
@@ -33,6 +34,7 @@ impl Seed {
     /// # Errors
     ///
     /// Returns [`Error::InvalidLength`] for lengths other than [`SEED_LEN`].
+    #[inline(always)]
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
         let bytes: &[u8; SEED_LEN] = bytes.try_into().map_err(|_| Error::InvalidLength)?;
         Ok(with_stack_wiped::<STACK_KIB, _>(|| {
@@ -49,6 +51,7 @@ impl Seed {
 
     /// Recomputes the key pair. On recovery compare the encapsulation key to
     /// the one registered independently for the account.
+    #[inline(always)]
     pub fn expand(&self) -> (EncapsulationKey, DecapsulationKey) {
         with_stack_wiped::<STACK_KIB, _>(|| {
             let mut public = EncapsulationKey([0; ENCAPSULATION_KEY_LEN]);
@@ -65,6 +68,7 @@ impl Seed {
     /// # Errors
     ///
     /// Returns [`Error::InvalidDecapsulationKey`] if the public keys differ.
+    #[inline(always)]
     pub fn expand_checked(&self, expected: &EncapsulationKey) -> Result<DecapsulationKey, Error> {
         let (public, secret) = self.expand();
         if &public != expected {

@@ -18,11 +18,11 @@ dependencies = [
 
 [[package]]
 name = "cm-mldsa"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "cm-mlkem"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "cm-slhdsa"
