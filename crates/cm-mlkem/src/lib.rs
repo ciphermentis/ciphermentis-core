@@ -39,9 +39,10 @@
 //!
 //! The zeroing covers a fixed 80 KiB of stack in every build, so those
 //! operations need that much on top of your own frames. On arm64 with rustc
-//! 1.98, key generation, encapsulation and decapsulation on a new thread
-//! needed an 80 KiB stack in a release build and up to 96 KiB in a debug
-//! build.
+//! 1.98, a new thread that generated or imported keys and returned them needed
+//! up to 96 KiB of stack in a release build and 128 KiB in a debug build.
+//! Encapsulation needed 80 KiB (up to 96 KiB in a debug build) and
+//! decapsulation 80 KiB.
 
 #![no_std]
 

@@ -41,8 +41,9 @@
 //! The zeroing covers a fixed amount of stack, the same in every build, so
 //! each operation needs that much on top of your own frames: signing 336 KiB;
 //! key generation, key import and `verifying_key` 288 KiB; verification
-//! 240 KiB. On arm64 with rustc 1.98, signing on a new thread needed a 336 KiB
-//! stack in a release build and 352 KiB in a debug build.
+//! 240 KiB. On arm64 with rustc 1.98, a new thread that signed and returned
+//! the signature needed up to 352 KiB of stack in a release build. In a debug
+//! build it needed up to 384 KiB, or 400 KiB with checked signing.
 
 #![no_std]
 
