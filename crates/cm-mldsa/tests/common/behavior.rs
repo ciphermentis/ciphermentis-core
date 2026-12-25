@@ -105,6 +105,14 @@ fn contexts_over_255_bytes_are_rejected() {
         verifying_key.verify(b"message", &long_context, &signature),
         Err(Error::InvalidSignature)
     );
+    // M′ holds the context's length in one byte, where 256 would read as 0. This
+    // signature, on context ‖ message with an empty context, would then pass
+    let joined = [&long_context[..], b"message"].concat();
+    let signature = signing_key.sign_deterministic(&joined, b"").unwrap();
+    assert_eq!(
+        verifying_key.verify(b"message", &long_context, &signature),
+        Err(Error::InvalidSignature)
+    );
 }
 
 #[test]

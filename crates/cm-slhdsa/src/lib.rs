@@ -55,11 +55,13 @@
 //! as possible (a `Box` keeps one in place).
 //!
 //! The zeroing covers a fixed 48 KiB of stack in every build, so each
-//! operation needs that much on top of your own frames; signing also needs
-//! room in your frame for the signature. On arm64 with rustc 1.98, key
-//! generation, key import and verification ran on a new thread with a 48 KiB
-//! stack; signing with SLH-DSA-SHA2-256f, the largest signature, needed
-//! 96 KiB (288 KiB in a debug build, which copies the signature more).
+//! operation needs that much on top of your own frames. Signing also needs
+//! room for the signature, and each function that passes the signature on can
+//! hold another copy. On arm64 with rustc 1.98, key generation, key import and
+//! verification ran on a new thread with a 48 KiB stack. A new thread that
+//! signed with a 256f set, which has the largest signatures, and returned the
+//! signature needed 192 KiB (624 KiB in a debug build). With checked signing,
+//! which keeps the signature while verifying it, it needed 288 KiB (880 KiB).
 
 #![no_std]
 

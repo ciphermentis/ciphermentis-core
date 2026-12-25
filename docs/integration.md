@@ -48,11 +48,17 @@ parameter sets, signing took 0.5–0.9 s with the `s` sets and 22–95 ms with
 the `f` sets, key generation 60–100 ms and 1–5 ms, and verification under
 3 ms.
 
+ML-DSA signing time varies, because signing repeats until an attempt passes
+its checks. In 20,000 signatures per parameter set, a signature took 4–5
+attempts on average, as FIPS 204 expects. Depending on the set, 1 in 1,000
+took 23–34 attempts or more. In a release build on arm64, a typical signature
+took 0.1–0.3 ms, and 1 in 1,000 took over 0.8–1.4 ms.
+
 An AES-GCM key is 16, 24 or 32 bytes. Each message also needs a 12-byte
 nonce and gets a 16-byte tag. Its ciphertext is as long as its plaintext.
 `cm-aesgcm` computes AES without lookup tables or the processor's AES
 instructions. In a release build on arm64 it encrypted and decrypted at
-29–39 MB/s.
+29–39 MB/s, so 1 GB takes about half a minute.
 
 ## Authentication
 
@@ -212,9 +218,18 @@ is illustrative and has not been independently reviewed.
   These crates provide no key-derivation function.
 - AES-GCM supports 96-bit nonces and 128-bit tags only.
 - The crates use raw FIPS encodings. They omit PEM, DER and X.509.
+- Each call takes its whole input at once. There is no streaming interface, so
+  a file must fit in memory to be signed or encrypted. Encrypting it in
+  separate parts needs a protocol that detects missing, repeated and
+  reordered parts.
 - The signature crates implement pure ML-DSA and pure SLH-DSA. They omit
   the pre-hash variants (HashML-DSA and HashSLH-DSA) and the SP 800-230
   SLH-DSA parameter sets for limited signature counts.
+- The crates do not defend against processors that prefetch data based on its
+  value. On Apple's M1, [GoFetch](https://gofetch.fail/) let a program extract
+  keys from constant-time code on the same machine, including implementations
+  of Kyber and Dilithium, the designs behind ML-KEM and ML-DSA. M2 and M3
+  behave similarly. These crates have not been tested against it.
 
 ## Secrets on the stack
 
@@ -260,11 +275,27 @@ constrained device, measure the full call chain on that device and allow
 space for interrupts and other callers. A successful `no_std` cross-build
 does not establish that the application fits in the available stack.
 
-On arm64, a new thread needed a 336 KiB stack (352 KiB in a debug build) for
-ML-DSA signing, and 80 KiB (up to 96 KiB) for ML-KEM. SLH-DSA's operations
-needed 48 KiB except for signing, which also holds the signature. Signing
-with SLH-DSA-SHA2-256f needed 96 KiB (288 KiB in debug builds) for a
-49,856-byte signature. AES-GCM operations needed 48 KiB.
+On arm64, a new thread that did not pass its result on needed a 336 KiB stack
+(352 KiB in a debug build) for ML-DSA signing, and 80 KiB (up to 96 KiB) for
+ML-KEM. SLH-DSA's operations needed 48 KiB except for signing, which also
+holds the signature. Signing with SLH-DSA-SHA2-256f needed 96 KiB (288 KiB in
+debug builds) for a 49,856-byte signature. AES-GCM operations needed 48 KiB.
+
+Passing a signature or new keys on needs more, because each function on the
+way can hold another copy. So does checked signing, which keeps the signature
+while verifying it. On arm64 with rustc 1.98, a new thread that returned its
+signature or keys needed this much:
+
+| Operation | Release build | Debug build |
+|-----------|--------------:|------------:|
+| ML-DSA signing | 352 KiB | 384 KiB |
+| ML-DSA checked signing | 352 KiB | 400 KiB |
+| ML-KEM-1024 key generation | 96 KiB | 128 KiB |
+| SLH-DSA-SHA2-256f signing | 192 KiB | 624 KiB |
+| SLH-DSA-SHA2-256f checked signing | 288 KiB | 880 KiB |
+
+Rust gives its threads 2 MiB by default, enough for all of these. On macOS, a
+thread created outside Rust has 512 KiB unless its creator asks for more.
 
 ## Research
 

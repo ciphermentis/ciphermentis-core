@@ -183,6 +183,20 @@ fn modulus_check_matches_its_definition() {
 }
 
 #[test]
+fn modulus_check_is_exact_for_every_number() {
+    // Every 12-bit number, in both halves of the first and the last pair
+    for i in [0, 1, 254, 255] {
+        for number in 0..4096 {
+            let mut f = ZERO;
+            f[i] = number;
+            let mut bytes = [0u8; 384];
+            byte_encode(12, &f, &mut bytes);
+            assert_eq!(is_reduced_12(&bytes), number < Q, "f[{i}] = {number}");
+        }
+    }
+}
+
+#[test]
 fn samplers_stay_in_range() {
     // SampleNTT: every number below q
     let rho = [7u8; 32];

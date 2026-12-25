@@ -214,6 +214,24 @@ fn decompose_matches_its_definition_for_every_number() {
 }
 
 #[test]
+fn use_hint_matches_its_definition_for_every_number() {
+    for gamma2 in GAMMA2_VALUES {
+        let m = (Q - 1) / (2 * gamma2);
+        for r in 0..Q {
+            // Algorithm 40: a hint moves r1 up if r0 > 0, and down if r0 ≤ 0
+            let (r1, r0) = decompose(r, gamma2);
+            let moved = if centered(r0 as i64, Q as i64) > 0 {
+                (r1 + 1) % m
+            } else {
+                (r1 + m - 1) % m
+            };
+            assert_eq!(use_hint(0, r, gamma2), r1, "γ₂ = {gamma2}, r = {r}");
+            assert_eq!(use_hint(1, r, gamma2), moved, "γ₂ = {gamma2}, r = {r}");
+        }
+    }
+}
+
+#[test]
 fn hints_recover_the_high_bits() {
     let mut numbers = Numbers(3);
     for gamma2 in GAMMA2_VALUES {
@@ -297,6 +315,10 @@ fn hint_packing_round_trips_and_rejects_malformed_input() {
     let mut bad = bytes;
     bad.swap(0, 1);
     assert!(!hint_bit_unpack(&bad, omega, &mut unpacked));
+    // A position listed twice
+    let mut bad = bytes;
+    bad[1] = bad[0];
+    assert!(!hint_bit_unpack(&bad, omega, &mut unpacked));
     // An end past ω
     let mut bad = bytes;
     bad[omega + 3] = omega as u8 + 1;
@@ -309,6 +331,17 @@ fn hint_packing_round_trips_and_rejects_malformed_input() {
     let mut bad = bytes;
     bad[omega - 1] = 1;
     assert!(!hint_bit_unpack(&bad, omega, &mut unpacked));
+
+    // An end past ω in a full hint. The last polynomial would then read the
+    // first end, 77, as its second position, and no other rule rejects that
+    let mut full = [0u8; 84];
+    for i in 0..77 {
+        full[i] = i as u8;
+    }
+    full[omega..].copy_from_slice(&[77, 78, 79, 80]);
+    assert!(hint_bit_unpack(&full, omega, &mut unpacked));
+    full[omega + 3] = 81;
+    assert!(!hint_bit_unpack(&full, omega, &mut unpacked));
 }
 
 #[test]
@@ -354,9 +387,12 @@ fn samplers_stay_in_range() {
         assert_ne!(y[p.l - 1], ZERO);
     }
 
-    // Â: numbers below q
-    let a = rej_ntt_poly(&seed[..32], 1, 2);
-    for i in 0..256 {
-        assert!(a[i] < Q);
+    // Â: numbers below q. In the second case the SHAKE128 output has q itself
+    // among its numbers, which must be skipped
+    for (rho, s, r) in [([7u8; 32], 1, 2), ([207u8; 32], 6, 2)] {
+        let a = rej_ntt_poly(&rho, s, r);
+        for i in 0..256 {
+            assert!(a[i] < Q);
+        }
     }
 }
