@@ -1,0 +1,18 @@
+[package]
+name = "cm-leak-check"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+
+# A test program of its own, so the libraries gain neither code nor dependencies.
+[workspace]
+
+[dependencies]
+cm-aesgcm = { path = "../../crates/cm-aesgcm" }
+cm-mlkem = { path = "../../crates/cm-mlkem" }
+cm-mldsa = { path = "../../crates/cm-mldsa" }
+cm-slhdsa = { path = "../../crates/cm-slhdsa" }
+
+[profile.release]
+debug = 1 # function names and line numbers for the reports

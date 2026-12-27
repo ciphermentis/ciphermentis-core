@@ -4,6 +4,7 @@ Run commands from the repository root with Rust 1.85 or newer.
 
 - [Local checks](#local-checks)
 - [Continuous integration](#continuous-integration) and [nightly checks on macOS](#nightly-checks-on-macos)
+- [Weekly leak check](#weekly-leak-check)
 - [Test vectors and comparisons](#test-vectors-and-comparisons)
 - [Production readiness](#production-readiness)
 
@@ -34,11 +35,13 @@ Run the main checks locally with stable Rust, Clippy and rustfmt installed.
 ```sh
 cargo fmt --all -- --check
 cargo fmt --manifest-path examples/local/Cargo.toml -- --check
-rustfmt --edition 2024 --check crates/*/tests/common/vectors.rs crates/*/src/checked.rs crates/*/src/seed.rs
+rustfmt --edition 2024 --check crates/*/tests/common/vectors.rs crates/*/src/checked.rs crates/*/src/seed.rs scripts/leak-check/src/*.rs
 cargo clippy --workspace --all-targets --locked --offline -- -D warnings
 cargo clippy --manifest-path examples/local/Cargo.toml --all-targets --frozen -- -D warnings
+cargo clippy --manifest-path scripts/leak-check/Cargo.toml --all-targets --frozen -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items --locked --offline
 cargo test --workspace --locked --offline
+cargo test --manifest-path scripts/leak-check/Cargo.toml --release --frozen
 ```
 
 To repeat the WASI check on macOS or Linux, use the `wasm32-wasip1` Rust
@@ -88,6 +91,68 @@ and launch errors. Uninstalling preserves those logs. A failure stops the
 test run for inspection. Reproduce it with the named test before making
 a correction and rerun the full suite after the change.
 
+### Weekly leak check
+
+An attacker may be able to measure how long an operation takes or which memory
+addresses it uses. Neither should reveal a secret. The source avoids jumps and
+addresses that depend on secrets, but the compiler can add them. A new Rust
+version can do that to unchanged source.
+
+The [weekly workflow](../.github/workflows/weekly.yml) looks for them in the
+compiled code for x86-64, ARM64, RISC-V (RV32IM) and Cortex-M0. The last two
+have no conditional move instruction, so compilers add jumps there more often.
+
+The workflow requests a run on Mondays at 02:47 Manila time (Sundays at
+18:47 UTC) on the default branch, and also runs on pull requests that change
+the source of a crate. It uses stable Rust at five optimization levels and
+with fat LTO. GitHub [turns off scheduled workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
+in a public repository after 60 days without activity, so look for a recent
+run before each release.
+
+The [test program](../scripts/leak-check/src/main.rs) marks keys, messages
+and random bytes as secret. On x86-64 and ARM64, [Valgrind](https://valgrind.org)
+follows the marks and reports each jump and memory address that depends on
+them. For the two chips, a [simulator](../scripts/leak-check/src/check/simulator/mod.rs)
+does the same. On RISC-V, it also reports each division of or by a secret,
+because its duration can depend on the numbers. Any place in the crates
+outside the [list of harmless ones](../scripts/leak-check/src/check/allowed.rs)
+fails the check. Every run also contains a leak on purpose and fails if it is
+missed.
+
+The check has two parts.
+
+| Command | Code for | Needs |
+| --- | --- | --- |
+| `sh scripts/check-leaks.sh computer` | x86-64 or ARM64, whichever the computer has | Linux and Valgrind |
+| `sh scripts/check-leaks.sh chips` | RISC-V and Cortex-M0 | `addr2line` from GNU Binutils, and the Rust targets `riscv32im-unknown-none-elf` and `thumbv6m-none-eabi` |
+| `sh scripts/check-leaks.sh` | Both | All of these |
+
+On macOS, use Docker.
+
+```sh
+docker run --rm --volume "$PWD:/src:ro" --workdir /src --env CARGO_TARGET_DIR=/tmp/target rust:1 \
+    sh -c 'apt-get update && apt-get install --yes valgrind &&
+        rustup target add riscv32im-unknown-none-elf thumbv6m-none-eabi &&
+        sh scripts/check-leaks.sh'
+```
+
+A failure names the source line. When the compiler has merged the code of
+several lines, it says "after" and names the last line before the jump. If an
+attacker may know the value there, add the line to the list and give the
+reason. Otherwise hide the value from the compiler, as `hide_mask` does in
+[`field.rs`](../crates/cm-mldsa/src/math/field.rs), and release a new version.
+
+The check has limits.
+
+- Builds for other processors need their own check before each release.
+- The simulator follows the instruction manuals. It is not a real chip.
+- It covers three of the twelve SLH-DSA sets, which together use every hash
+  function. In the simulator, only SHA2-192f signs, because a signature takes
+  billions of instructions.
+- It covers optimized builds, not debug builds.
+- It does not see effects inside the processor, such as instructions that take
+  longer for some values, speculative execution or power use.
+
 ### Continuous integration coverage
 
 | Check | Coverage |
@@ -97,6 +162,7 @@ a correction and rerun the full suite after the change.
 | Compatibility | Rust 1.85.0 release tests and stable Rust debug tests on Linux x86-64 |
 | WebAssembly runtime | Library unit tests on 32-bit `wasm32-wasip1` using Node.js |
 | Cross-builds only | `wasm32v1-none`, `x86_64-pc-windows-gnu`, `thumbv7em-none-eabi` |
+| Leak check | Jumps and memory addresses that depend on secrets, in optimized builds for x86-64, ARM64, RISC-V and Cortex-M0 (weekly) |
 | Source checks | Formatting, Clippy, private and public rustdoc, fixture hashes and shared source consistency |
 | Distribution | Build and test unpacked archives, check size and bundled notices, and log SHA-256 checksums |
 
@@ -149,6 +215,6 @@ functional behavior. The following reviews are still pending.
 | Decision | Evidence still needed |
 | --- | --- |
 | Independent review | An independent cryptographer's assessment of the release commit, scope, findings and verification of fixes. The earlier self-review does not qualify. |
-| Target-specific assurance | Independent sign-off covering side-channel behavior and secret handling for each intended CPU, compiler and release configuration. The earlier limited timing checks are insufficient. |
+| Target-specific assurance | Independent sign-off covering side-channel behavior and secret handling for each intended CPU, compiler and release configuration. The weekly leak check and the earlier limited timing checks are insufficient. |
 | Deployment | Runtime results on the actual targets, stack budgets and a review of the application's random generator, key storage, nonce allocation, replay protection and recovery process. |
 | Regulated use | If FIPS validation is required, confirm a [NIST validation certificate](https://csrc.nist.gov/projects/cryptographic-module-validation-program/validated-modules) covering the module and configuration. This project claims no certificate. |

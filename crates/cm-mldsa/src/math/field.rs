@@ -1,16 +1,30 @@
 //! Math modulo q = 8380417, without `if`, `/` or `%` on secret numbers.
 
+use core::hint::black_box;
+
 /// The modulus q.
 pub const Q: u32 = 8_380_417;
 
 /// ⌊2⁶⁴ / q⌋, used to divide by q with a multiply and a shift.
 const BARRETT: u128 = 2_201_172_575_745;
 
+/// Keeps the compiler from turning a mask into a branch, as it does on chips
+/// without a conditional move instruction, such as RISC-V and Cortex-M0.
+fn hide_mask(mask: u32) -> u32 {
+    if cfg!(any(target_arch = "aarch64", target_arch = "x86_64")) {
+        // Not needed on these two, where it would only slow the math.
+        // scripts/check-leaks.sh checks their compiled code
+        mask
+    } else {
+        black_box(mask)
+    }
+}
+
 /// r mod q, for r below 2q.
 fn subtract_q_if_needed(r: u32) -> u32 {
     let t = r.wrapping_sub(Q);
     // All ones if r < q (the subtraction wrapped), else zero
-    let mask = 0u32.wrapping_sub(t >> 31);
+    let mask = hide_mask(0u32.wrapping_sub(t >> 31));
     // Add q back if it wrapped
     t.wrapping_add(Q & mask)
 }
@@ -41,6 +55,6 @@ pub fn mul(a: u32, b: u32) -> u32 {
 pub fn centered_abs(x: u32) -> u32 {
     // 1 if x is above (q − 1) / 2, so it stands for a negative number
     let is_negative = ((Q - 1) / 2).wrapping_sub(x) >> 31;
-    let mask = 0u32.wrapping_sub(is_negative);
+    let mask = hide_mask(0u32.wrapping_sub(is_negative));
     (x & !mask) | ((Q - x) & mask)
 }

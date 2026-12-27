@@ -1,0 +1,55 @@
+name: Weekly leak check
+
+on:
+  schedule:
+    # Mondays at 02:47 in Asia/Manila
+    - cron: '47 18 * * 0'
+  pull_request:
+    paths:
+      - 'crates/*/src/**'
+      - 'scripts/check-leaks.sh'
+      - 'scripts/leak-check/**'
+      - '.github/workflows/weekly.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-leak-check-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  leaks:
+    name: Leak check / ${{ matrix.processor }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - processor: x86-64
+            os: ubuntu-24.04
+            part: computer
+          - processor: arm64
+            os: ubuntu-24.04-arm
+            part: computer
+          - processor: RISC-V and Cortex-M0
+            os: ubuntu-24.04-arm
+            part: chips
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      RUSTUP_TOOLCHAIN: stable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+      - run: rustc -vV
+      - name: Install Valgrind
+        if: matrix.part == 'computer'
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends valgrind
+      - name: Install the Rust targets for the chips
+        if: matrix.part == 'chips'
+        run: rustup target add riscv32im-unknown-none-elf thumbv6m-none-eabi
+      - name: Look for secrets that decide jumps or memory addresses
+        run: sh scripts/check-leaks.sh ${{ matrix.part }}

@@ -1,5 +1,6 @@
 //! Compare fixed-length inputs and select without branching on the result.
 
+use core::hint::black_box;
 use core::ptr::read_volatile;
 
 use crate::secret::wipe::wipe_bytes;
@@ -18,7 +19,8 @@ fn difference_mask(a: &[u8], b: &[u8]) -> u8 {
     // SAFETY: `comparison` contains one initialized byte and is live here.
     let value = unsafe { read_volatile(comparison.as_ptr()) } as u32;
     let is_different = (value | value.wrapping_neg()) >> 31;
-    comparison[0] = 0u8.wrapping_sub(is_different as u8);
+    // Without black_box, Cortex-M0 builds branch on the result.
+    comparison[0] = 0u8.wrapping_sub(black_box(is_different) as u8);
 
     // Read the mask from the same buffer so selection uses an opaque byte.
     // SAFETY: the buffer still contains one initialized byte.

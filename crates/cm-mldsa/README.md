@@ -9,6 +9,49 @@ Pure ML-DSA-44, ML-DSA-65 and ML-DSA-87 signatures. Verify with a trusted
 public key and the expected context. Authenticate the entire private key
 record before import. The public key cannot validate the private seed `K`.
 
+## Usage
+
+Run `cargo add cm-mldsa` in your project. This program signs a message and
+checks the signature.
+
+```rust
+use std::fs::File;
+use std::io::Read;
+
+use cm_mldsa::{CryptoRng, RngError, ml_dsa_65};
+
+// Random bytes from the operating system (macOS and Linux)
+struct SystemRandom(File);
+
+impl CryptoRng for SystemRandom {
+    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), RngError> {
+        self.0.read_exact(dest).map_err(|_| RngError)
+    }
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut rng = SystemRandom(File::open("/dev/random")?);
+    let message = b"release 1.2.0";
+    let context = b"my-app/release"; // what the signature is for
+
+    // Signer: make a key pair and sign the message
+    let (verifying_key, signing_key) = ml_dsa_65::generate(&mut rng)?;
+    let signature = signing_key.sign(&mut rng, message, context)?;
+
+    // Verifier: check the signature with the signer's public key
+    verifying_key.verify(message, context, &signature)?;
+    println!("The signature is valid");
+    Ok(())
+}
+```
+
+The program runs on macOS and Linux. On other systems, fill `dest` from the
+platform’s secure random generator.
+
+Make the key pair once. Keep the signing key secret and give the verifying
+key to whoever checks the signatures. `as_bytes` and `from_bytes` convert
+keys and signatures to and from bytes.
+
 Each parameter set has a 32-byte private `Seed`. Generate it with
 `Seed::generate` and derive keys with `expand`. For recovery authenticate
 the entire seed record before `Seed::from_bytes`, then call `expand_checked`

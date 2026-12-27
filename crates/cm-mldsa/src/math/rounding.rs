@@ -2,6 +2,8 @@
 //!
 //! Numbers mod q are returned in [0, q); a negative low part −x is q − x.
 
+use core::hint::black_box;
+
 use crate::math::field::{self, Q};
 
 /// Bits dropped from t (d).
@@ -21,7 +23,8 @@ fn divide(x: u32, divisor: u32) -> u32 {
 /// Returns 1 if a equals b, otherwise 0.
 fn is_equal(a: u32, b: u32) -> u32 {
     let difference = a ^ b;
-    1 - ((difference | difference.wrapping_neg()) >> 31)
+    // Without black_box, some builds branch on the result
+    1 - black_box((difference | difference.wrapping_neg()) >> 31)
 }
 
 /// Algorithm 35: splits r into r1·2ᵈ + r0, with r0 in [−2ᵈ⁻¹ + 1, 2ᵈ⁻¹].
