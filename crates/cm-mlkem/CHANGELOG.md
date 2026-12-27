@@ -3,6 +3,24 @@
 Notable changes to `cm-mlkem`. The crate follows semantic versioning; while it
 is 0.x, a minor-version bump marks a breaking change.
 
+## 0.1.2 — 2026-12-26
+
+- Key generation, encapsulation and decapsulation no longer branch on secret
+  values on processors without a conditional move instruction, such as RISC-V
+  and Cortex-M0. The source has no such branch, but the compiler turned masks
+  into branches. In 0.1.0 and 0.1.1 this affects all three parameter sets in
+  every optimized build checked for these two processors. Update if you build
+  for one of them. None of the arm64 and x86-64 builds checked were affected.
+- On RISC-V and Cortex-M0, ML-KEM-768 takes 3–6% more instructions at
+  `opt-level` 3 and `s`, and 11–15% more at `z`. On arm64 it is as fast as
+  before.
+- Keys, ciphertexts and the API are unchanged. Keys and seeds from earlier
+  versions still work.
+- The compiled code was checked with four Rust versions from 1.85 to 1.101. The
+  arm64 and x86-64 builds ran under Valgrind, and the RISC-V (RV32IM) and
+  Cortex-M0 builds in a simulator that follows secret values. Nothing was
+  tested on a real RISC-V or Cortex-M0 chip.
+
 ## 0.1.1 — 2026-12-23
 
 - `Seed::generate`, `from_bytes`, `expand` and `expand_checked` no longer leave

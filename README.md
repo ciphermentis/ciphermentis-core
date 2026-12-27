@@ -38,8 +38,8 @@ random generator through the crate’s `CryptoRng` trait.
 
 ## Guides
 
-- [Integration](docs/integration.md) covers parameter sets, login, key recovery, and encrypted messages.
-- [Testing](docs/testing.md) covers local checks, CI, nightly runs, and test vectors.
+- [Integration](docs/integration.md) covers parameter sets, login, key recovery, encrypted messages, and long-term data.
+- [Testing](docs/testing.md) covers local checks, CI, nightly runs, the weekly leak check, and test vectors.
 - [Research reports](docs/integration.md#research) cover each algorithm and its standard.
 
 ## License

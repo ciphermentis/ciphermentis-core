@@ -8,6 +8,7 @@ for the reviews still pending.
 - [Authentication](#authentication) and [account management](#account-management)
 - [Account recovery](#account-recovery)
 - [Payload management](#payload-management)
+- [Long-term data](#long-term-data) and [key commitment](#key-commitment)
 - [Scope](#scope) and [stack usage](#secrets-on-the-stack)
 - [Research reports](#research)
 
@@ -205,6 +206,64 @@ restart. The crate does not track nonce use. With random nonces from
 `Nonce::generate`, [SP 800-38D §8.3](https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-38d.pdf)
 limits total invocations across all devices sharing a key to 2³².
 
+## Long-term data
+
+Some data must stay secret for decades. An attacker can copy it today and
+wait until an algorithm is broken. Nobody can encrypt that copy again, so
+choose for the whole lifetime at the start.
+
+- **Strongest parameter sets.** Use ML-KEM-1024, AES-256-GCM, ML-DSA-87 and
+  SLH-DSA-SHA2-256s.
+- **Two signatures.** Sign with both ML-DSA and SLH-DSA. ML-DSA relies on
+  lattices and SLH-DSA on hash functions, so a break of one leaves the other.
+  The two signatures take 34,419 bytes, and making them took about 0.7 s in a
+  release build on arm64.
+- **Label.** Start each record with a version and the names of its algorithms.
+  Use the label as associated data and sign it with the rest. It shows later
+  which records need new protection.
+- **Data that only its owner reads.** Encrypt a backup with a random AES-256
+  key and leave out ML-KEM. The backup then does not depend on ML-KEM.
+  Store the key somewhere else.
+- **Renewal.** When an algorithm weakens, encrypt and sign the records again
+  while the old signatures can still be trusted.
+
+To open a record
+
+1. Compare the label with the one you expect.
+2. Verify both signatures with the registered keys. Continue only if both are
+   valid.
+3. Decapsulate and decrypt.
+4. Check the 32 zero bytes described below.
+
+If any step fails, refuse the record.
+
+### Key commitment
+
+An AES-GCM tag does not show that a message belongs to one key only. Someone
+who knows two keys can make a single ciphertext and tag that both accept,
+each with a different plaintext. This matters if several people receive the
+same ciphertext, if a program tries more than one key, for example after
+a key change, or if a record must have the same content for everyone who
+opens it later.
+
+Put 32 zero bytes in front of the message before encryption, and refuse the
+message after decryption if they are missing. Finding two keys that both give
+these zeros takes about 2¹²⁸ attempts
+([Albertini and others, section 5.3](https://www.usenix.org/conference/usenixsecurity22/presentation/albertini)).
+
+```rust
+// Before encryption
+let mut data = vec![0; 32];
+data.extend_from_slice(message);
+let tag = key.encrypt(&nonce, label, &mut data)?;
+
+// After decryption
+key.decrypt(&nonce, label, &mut data, &tag)?;
+let Some(message) = data.strip_prefix(&[0; 32]) else {
+    return Err("The message does not belong to this key".into());
+};
+```
+
 ## Scope
 
 The four libraries provide cryptographic primitives. The example protocol
@@ -225,6 +284,11 @@ is illustrative and has not been independently reviewed.
 - The signature crates implement pure ML-DSA and pure SLH-DSA. They omit
   the pre-hash variants (HashML-DSA and HashSLH-DSA) and the SP 800-230
   SLH-DSA parameter sets for limited signature counts.
+- A [weekly check](testing.md#weekly-leak-check) looks for jumps and memory
+  addresses that depend on secrets in builds for x86-64, ARM64, RISC-V
+  (RV32IM) and Cortex-M0. Check your own build for any other processor. On
+  RISC-V and Cortex-M0, versions 0.1.0 and 0.1.1 of `cm-mldsa` and `cm-mlkem`
+  contain such jumps.
 - The crates do not defend against processors that prefetch data based on its
   value. On Apple's M1, [GoFetch](https://gofetch.fail/) let a program extract
   keys from constant-time code on the same machine, including implementations
