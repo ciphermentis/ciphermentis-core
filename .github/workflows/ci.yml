@@ -95,7 +95,7 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo fmt --manifest-path examples/local/Cargo.toml -- --check
       # include! files are outside rustfmt's module walk.
-      - run: rustfmt --edition 2024 --check crates/*/tests/common/vectors.rs crates/*/src/checked.rs crates/*/src/seed.rs scripts/leak-check/src/*.rs
+      - run: rustfmt --edition 2024 --check crates/*/tests/common/vectors.rs crates/*/src/api.rs crates/*/src/checked.rs crates/*/src/seed.rs scripts/leak-check/src/*.rs
       - run: cargo clippy --workspace --all-targets --locked --offline -- -D warnings
       - run: cargo clippy --manifest-path examples/local/Cargo.toml --all-targets --frozen -- -D warnings
       - run: cargo clippy --manifest-path scripts/leak-check/Cargo.toml --all-targets --frozen -- -D warnings
