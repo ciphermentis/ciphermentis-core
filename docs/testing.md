@@ -27,15 +27,15 @@ sh scripts/check-parameters.sh
 ```
 
 The first script checks all target configurations, including optional,
-test and build dependencies. The second compares implementations across
-parameter sets, allowing for different documentation, names and sizes.
+test and build dependencies. The second compares the files of the parameter
+sets, allowing for different titles, names and sizes.
 
 Run the main checks locally with stable Rust, Clippy and rustfmt installed.
 
 ```sh
 cargo fmt --all -- --check
 cargo fmt --manifest-path examples/local/Cargo.toml -- --check
-rustfmt --edition 2024 --check crates/*/tests/common/vectors.rs crates/*/src/checked.rs crates/*/src/seed.rs scripts/leak-check/src/*.rs
+rustfmt --edition 2024 --check crates/*/tests/common/vectors.rs crates/*/src/api.rs crates/*/src/checked.rs crates/*/src/seed.rs scripts/leak-check/src/*.rs
 cargo clippy --workspace --all-targets --locked --offline -- -D warnings
 cargo clippy --manifest-path examples/local/Cargo.toml --all-targets --frozen -- -D warnings
 cargo clippy --manifest-path scripts/leak-check/Cargo.toml --all-targets --frozen -- -D warnings
